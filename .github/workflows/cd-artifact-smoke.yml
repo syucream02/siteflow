@@ -1,0 +1,52 @@
+name: CD artifact smoke (manual, test only)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  artifact-smoke:
+    name: Create isolated artifact fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Generate non-deployable release-record fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 artifact-smoke
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { writeFileSync } from 'node:fs';
+
+          // This schema-valid fixture is deliberately detached from every real run.
+          // Its fixed run identity/digests and the smoke artifact name cannot satisfy
+          // SiteFlow's production run, workflow, approval, or artifact-name binding.
+          const record = {
+            schemaVersion: 1,
+            repository: 'syucream02/siteflow',
+            workflow: '.github/workflows/ci.yml',
+            sha: '1111111111111111111111111111111111111111',
+            runId: '1',
+            attempt: '1',
+            imageRepository: 'ghcr.io/syucream02/siteflow',
+            digest: `sha256:${'2'.repeat(64)}`,
+            migrationDigest: `sha256:${'3'.repeat(64)}`,
+            schemaHash: '4'.repeat(64),
+            approved: true,
+          };
+          const bytes = Buffer.from(`${JSON.stringify(record, null, 2)}\n`, 'utf8');
+          const innerDigest = createHash('sha256').update(bytes).digest('hex');
+          writeFileSync('artifact-smoke/approved-release.json', bytes, { flag: 'wx', mode: 0o600 });
+          console.log(`INTERNAL_JSON_SHA256=${innerDigest}`);
+          NODE
+          test -s artifact-smoke/approved-release.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cd-artifact-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifact-smoke/approved-release.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
