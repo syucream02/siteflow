@@ -33,7 +33,14 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">現在地：未保存入力・エラー処理をローカルで改善。関連Node289件・実Chrome50項目を確認。未保存の移動確認、結果不明時の再送制限、認証失効時の破棄を追加。本番未反映。CDは一時中断・NO-GO・executionAllowed:falseを維持。</p>
+  <p class="small muted" style="margin-top:12px">現在地：2026年12月2日にSiteFlow v1.0を独自ドメインで手動公開。公開HTTPSでトップページ、readiness、既存アカウントでのログインを確認。次はポートフォリオの機能開発を優先し、CDは保留。</p>
+  <details><summary>本番公開時に何を確かめたか</summary>
+    <p>ブラウザー → HTTPS・Nginx → Next.js → TLS・MySQL</p>
+    <p>readinessは公開経路からアプリが応答できることを確認する。ログインでは認証を、案件の保存と再取得では業務操作と保存結果を確かめる。</p>
+    <p><strong>30秒の説明例</strong>　公開URLからNginxを通って新版へ届くことをreadinessで確認し、ブラウザーでトップページとログインを試しました。案件の保存など、業務機能は操作ごとに確認します。</p>
+    <p><strong>考える問いと練習</strong>　readinessが成功した後、案件が保存できることをどう確かめる？ 実環境を操作せず、確認手順を30秒で説明してみましょう。</p>
+    <p><a href="VERIFICATION.md#siteflow-v10-production-verification">公開時の検証記録</a> · <a href="AWS_DEPLOY_RUNBOOK.md#manual-deploy-v1">次回の手動デプロイ手順</a></p>
+  </details>
   <div class="status" aria-label="アプリの現在地">
     <div><strong><span class="badge">画面</span> 2種類の画面</strong><span class="small muted">/ はメモリ・/workspace はDB接続</span></div>
     <div><strong><span class="badge">DB</span> 専用DBで検証済み</strong><span class="small muted">履歴保持・誤参照など13件成功</span></div>
@@ -60,7 +67,7 @@
 <!-- 更新する場所：headerの現在地と、このJSONのupdated・topics・journal。履歴とテーマIDを保ち、秘密情報は書かない。 -->
 <script id="learning-data" type="application/json">
 {
-  "updated": "2026-11-26",
+  "updated": "2026-12-02",
   "topics": [
     {
       "status": "ローカル実装・自動検証済み、本番未反映",
@@ -3218,20 +3225,20 @@
     {
       "id": "public-proxy",
       "title": "公開サイトと内部APIを安全につなぐ",
-      "status": "部品と実APIで検証",
+      "status": "ローカル検証とv1.0の公開記録",
       "diagram": "public-proxy",
       "one": "外からの入口と、内部の接続先を分けて確かめる。",
       "points": [
         "Nextの中継で公開Hostを確認し、内部APIでは実際の接続先Hostと公開Originを確認する。",
         "認証Cookieだけを転送。Secure/HttpOnlyを守り、発行と削除のPathを揃える。",
-        "PC内HTTPSの専用Chromeでも認証を確認。Next.jsの公開ルートと案件画面への接続はこれから。"
+        "開発段階ではPC内HTTPSの専用Chromeで認証を確認。2026年12月2日のv1.0では独自ドメインのHTTPS経由でreadinessとログインに成功。"
       ],
       "why": "入口のURLを取り違えたり、Cookieの条件を壊したりすると、認証が使えなくなる。値を勝手に信用せず、設定と照合してつなぐため。",
       "proof": "業務/中継/設定79件、API関連101件、型検査・lint・ビルド、ローカル画面47シナリオ成功。Cookieの__Host-はPath=/のまま保つこともテストした。",
-      "pending": "Next.js画面/公開用ルートの明示設定での接続をPC内HTTPSで確認済み。実公開・公的CA・公開DB/TLS・配信・デモ発行はこれから。",
+      "pending": "v1.0の本番での全業務機能、EC2の実再起動後の復帰、当日のバックアップの復元、実際の証明書更新後の反映は未検証。",
       "question": "CookieのPathを全部/api/siteflowに変えてよい？",
       "answer": "いいえ。__Host-はPath=/が条件。名前に応じた規則を守り、発行と削除も同じ条件にする。",
-      "pitch": "公開Hostと内部Hostの確認を分けた中継を作りました。認証Cookieの属性と削除を検査し、ローカル実APIでログインからログアウトまで通しました。実HTTPSのブラウザー確認は次です。",
+      "pitch": "開発時は公開Hostと内部Host、認証Cookieをローカルで検査しました。v1.0では独自ドメインのHTTPSでアプリへの到達とログインを確認しました。",
       "exercise": "publicResponseCookieを読み、__Host-と__Secure-でPathの扱いが違う理由を説明しよう。実際のCookie値はコピーしない。",
       "code": {
         "file": "lib/siteflow/public-cookies.ts（抜粋）",
@@ -4030,6 +4037,24 @@
     }
   ],
   "journal": [
+    {
+      "date": "2026-12-02",
+      "title": "SiteFlow v1.0を独自ドメインで手動公開",
+      "changes": [
+        "既存のEC2・MySQLを再利用し、独自ドメインのHTTPSをNginxで新版Next.jsへ転送した。",
+        "暗号化バックアップをS3に保管して再取得を照合し、migrationと最小限のアプリ用権限追加を行った。",
+        "systemdの起動・監視対象と管理記録を最新版に揃え、次回の手順をDB変更あり・なしで分けた。"
+      ],
+      "why": "公開の入口、アプリの応答、DBの変更を順に確かめると、問題が起きた箇所と戻すべき設定を見分けやすい。",
+      "proof": "公開日の引き継ぎで、HTTPSのreadiness・トップページ・ログイン、migration 4件、systemdの手動チェックと監視、証明書更新dry-runの成功を確認。",
+      "limit": "全業務機能、今回のバックアップの復元、EC2実再起動後の復帰、実際の証明書更新後の反映は未検証。実機とリポジトリの起動設定の差分整理は継続。CDは保留。",
+      "topic": "public-proxy",
+      "files": [
+        "docs/MANUAL_PUBLIC_RELEASE.md",
+        "docs/AWS_DEPLOY_RUNBOOK.md",
+        "docs/VERIFICATION.md"
+      ]
+    },
     {
       "date": "2026-11-26",
       "title": "サービス紹介トップとインメモリデモの入口を分離",

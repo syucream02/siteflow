@@ -1,12 +1,46 @@
-# Next.js初回公開：手動切り替えの準備記録
+# SiteFlowの手動公開記録
 
 > 公開版の資料：AWSアカウント番号・環境固有の識別子・個人PCパスは伏せています。公開は手動で、自動デプロイは未導入です。以下の計測値・成功/失敗は実際の履歴ですが、仮値を含むコマンドはそのまま実行しないでください。完全な復旧用識別子は本人管理の環境記録を参照します。保留中の新CDに関するソース・設計の一部はローカルにのみあり、今回のGitHub反映対象外です。
+
+<a id="siteflow-v10-production"></a>
+
+## 2026-12-02 SiteFlow v1.0の独自ドメイン公開
+
+2026年12月2日に既存EC2へ手動デプロイし、SiteFlow v1.0を[独自ドメイン](https://siteflow-suzukaze.com)で公開した。公開ソースはPR #8のマージコミット `28d3984c97f94598568f6c0504d48bfbae139713`。以下は当日の引き継ぎに基づく記録。
+
+| 項目 | 公開時の構成 |
+| --- | --- |
+| 公開経路 | Elastic IPに独自ドメインのDNSを設定。NginxはHTTPを301でHTTPSへ転送し、ACME認証用webrootを維持。HTTPSは `127.0.0.1:3101` に転送 |
+| アプリ | v1.0のアプリコンテナは `127.0.0.1:3101` からコンテナ内3000へ接続。本家Next.js、TypeScript、Better Authを使い、公開Originは `https://siteflow-suzukaze.com` |
+| DB | 既存の本番MySQL `siteflow-production-mysql-1` を再利用し、アプリはTLSで接続。公開時はhealthy |
+| 保持した旧コンテナ | 旧Next.js `siteflow-next-candidate`（3001、停止中）、旧Vinext `siteflow-3002`（3002、稼働中） |
+| 実行時の保護 | メモリ制限、追加swap禁止、core dump禁止、読み取り専用のルートファイルシステムと秘密ファイルの個別マウントを維持 |
+| アプリイメージ | `ghcr.io/syucream02/siteflow@sha256:2b062ff2c5ed4eb2091572a87cd7e1cbd49785cc91db2efd3ed48f9c54789114` |
+| migrationイメージ | `ghcr.io/syucream02/siteflow@sha256:852706e7b8bfc3788db7778b5aa86ccbe9ba91adde9496ef490e8ee34d80a916` |
+
+### 当日の実施順
+
+1. Elastic IPの関連付けを確認し、DNSと独自ドメイン用証明書を準備。GHCRから固定digestでアプリとmigrationのイメージを取得した。
+2. 直前の本番DBバックアップを暗号化し、S3へ保存。VersionId・checksumと再取得した内容を照合した。既存MySQLにmigrationを適用し、Prisma schema diffと履歴を照合した。アプリ用DBユーザーには追加3テーブルのCRUDだけを付与し、migrationユーザーを再ロックした。
+3. Next.jsを3101で起動し、Nginxの構文検査後に設定を再読込して公開先を切り替えた。公開HTTPSのreadiness、外部ブラウザーでのトップページとログインを確認した。systemdの起動・監視対象と管理記録を更新し、独自ドメイン用証明書の更新dry-runを確認した。
+
+<a id="manual-public-runtime-drift"></a>
+
+### 起動・監視コードの差分と残件
+
+EC2では既存の `/usr/local/lib/siteflow/manual-public.py` を直接更新して、アプリ名をv1.0のコンテナに、照合・readinessのポートを3101に、公開OriginとHostを独自ドメインに合わせた。ホスト管理の `release.json` は新版のコンテナID・イメージ・設定に更新し、既存のEBS・DB・コンテナ照合を維持した。監視は状態記録を行う。
+
+公開コミットの `deploy/manual-public.py` は旧アプリ名と3001を参照し、`SITEFLOW_PUBLIC_ORIGIN` をホスト側設定から取得・検証してreadinessのHostを導出する。実機側でOriginとHostを具体的にどう渡すか、実機とリポジトリで設定方式をどう揃えるかは残件。実機ファイル本文の照合とコード変更は今回の文書更新では未実施。再配置時は実機で使う起動・監視設定を確認する。
+
+当日の確認結果と未検証項目は[検証記録](VERIFICATION.md#siteflow-v10-production-verification)、次回の手順は[手動デプロイ手順](AWS_DEPLOY_RUNBOOK.md#manual-deploy-v1)を参照。旧IPのアクセス経路と旧コンテナの整理は保留。
+
+## 2026-11-21の初回公開以前からの履歴
 
 公開用の`deploy/manual-public.py`は`UUID`と`VOLUME`を仮値にしており、そのままではEBS照合に失敗して停止します。稼働中の設定済みコピーを置換したものではありません。
 
 2026-11-21 11:58 JST。**Next.js初回公開と公開HTTPS経由のログイン・Cookie・テスト案件操作・ログアウトに成功し、公開状態を維持。** 旧Vinextは復旧用に稼働を継続。OIDC・新CD・DynamoDB・高度な機能は今回の公開条件に含めない。既存実装と186件の過去テストを保持し、今回再実行したものと区別する。
 
-## 最新結果：2026-11-21 11:58 JST 初回公開成功
+## 過去の結果：2026-11-21 11:58 JST 初回公開成功
 
 ### 変更・確認したこと（最大3項目）
 
