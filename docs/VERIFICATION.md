@@ -1,3 +1,20 @@
+<a id="siteflow-v10-production-verification"></a>
+
+## 2026-12-02 SiteFlow v1.0の本番手動公開
+
+公開コミット `28d3984c97f94598568f6c0504d48bfbae139713`（PR #8）。以下は当日の引き継ぎ結果で、文書更新時の再試験は実施していない。[本番構成と当日の実施順](MANUAL_PUBLIC_RELEASE.md#siteflow-v10-production)
+
+| 確認対象 | 当日の結果 |
+| --- | --- |
+| 本番DBの変更前バックアップ | 暗号化、S3保存、VersionId・checksum・再取得した内容の照合に成功 |
+| migration | `20261114_integrated_schema_check`、`20261115_meeting_round`、`20261124_meeting_records`、`20261125_team_management` の4件を適用。Prisma schema diffと履歴照合に成功。テーブルは16から19へ増加し、`MeetingProjectNote`、`MeetingActionItem`、`MeetingActionSnapshot` と `Team.version` を追加 |
+| DB権限 | アプリ用ユーザーに新規3テーブルのCRUDだけを追加。migration専用ユーザーを再ロック |
+| Nginxと公開HTTPS | 構文検査・再読込に成功。独自ドメイン経由の `/api/ready` は `200`・`ok:true`。外部ブラウザーのトップページ表示と既存本番アカウントでのログインに成功 |
+| systemd | 設定更新と手動チェック成功。MySQL・Next.jsのサービス、監視タイマーはactive。最新記録でNext.js稼働・OOMなし、MySQL healthy、readiness成功を確認 |
+| 証明書 | Certbot 5.8.0で取得した独自ドメイン用証明書は公開時点で2027-03-02まで有効。更新タイマーはenabled・activeで1日2回確認し、更新後のNginx再読込hookを設定。独自ドメイン用の更新dry-run成功 |
+
+**未検証**は今回のバックアップからの復元、EC2の実再起動後の復帰、v1.0の本番での全業務機能、実際の証明書更新後の配信反映。旧IPのアクセス経路と旧コンテナの整理は残件。監視の自動復旧・障害通知は未実装で、CD開発は当面保留。
+
 ## 2026-11-25：チーム作成・所属管理・本人専用招待（ローカル実装・本番未反映）
 
 既存APIを再利用したチーム作成、所属0件導線、チーム設定/改名、メンバー一覧、admin/member変更、本人宛て招待の承認/辞退/取消、条件付き所属解除/退出を接続した。一般公開登録・招待限定登録・実メール本人確認/送信は公開前の検討課題として残す。Organizationプラグインは有効化していない。不在進行役は検出と報告だけで、復旧しない。

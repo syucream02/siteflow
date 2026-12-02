@@ -2,12 +2,14 @@
 
 案件の担当・進捗・変更の経緯を共有し、進捗会議の確認事項や次の対応につなげる業務管理ツールです。未経験Webエンジニアへの転職を目指すポートフォリオとして、Next.js、TypeScript、Prisma、MySQLを使って開発しています。
 
+**公開サイト** [SiteFlow v1.0 — siteflow-suzukaze.com](https://siteflow-suzukaze.com) · 2026年12月2日に独自ドメインで手動公開
+
 | 状態 | 内容 |
 | --- | --- |
 | 実装済み | 認証付きワークスペース、案件管理・検索、進捗会議、相談・決定事項、対応事項の引き継ぎ、チーム・所属・招待管理 |
 | ローカル検証済み | 専用MySQLを使ったAPI・DB試験と、範囲を限定したChrome試験。条件と限界は[検証記録](docs/VERIFICATION.md)を参照 |
-| 実環境未確認 | 現在の公開URL・公開状態、公開環境での全機能、実AWS上の運用 |
-| CD | CI workflowとローカルの安全制御コードは存在するが、GitHub実設定・実API取得・EC2 polling・自動本番配信は未確認。本番自動CDはNO-GO |
+| 本番公開済み | 独自ドメインのHTTPS経由でトップページ、readiness、既存アカウントでのログインを確認。全業務機能の本番確認は残件 |
+| CD | 自動デプロイの開発は当面保留。今後のリリースは手動で行い、機能開発を優先する |
 
 ## 1. SiteFlowの概要
 
@@ -96,16 +98,17 @@ Node.js標準テスト、TypeScript型検査、ESLint、Next.js build、専用�
 
 2026-11-21には当時の公開HTTPS環境で、準備済みアカウントのログイン・案件保存と再取得・ログアウトを確認した記録があります。これは過去の時点の結果で、現在の公開状態を示しません。対象と限界は[当時の公開確認記録](docs/MANUAL_PUBLIC_RELEASE.md)を参照してください。
 
+2026-12-02のv1.0公開時に実施した確認と残件は、[本番公開記録](docs/MANUAL_PUBLIC_RELEASE.md#siteflow-v10-production)と[検証記録](docs/VERIFICATION.md#siteflow-v10-production-verification)を参照してください。
+
 ## 12. ローカル環境の起動方法
 
 Node.jsの要件、依存関係、MySQL検証環境、環境変数、local modeとintegrated modeの起動手順は[ローカル開発手順](docs/LOCAL_WORKSPACE.md)にまとめています。認証情報を含むローカル設定ファイルは公開せず、値をREADMEへ転記しないでください。
 
 ## 13. 制約と今後の改善
 
-- 現在の公開URL・公開状態と、過去の公開環境が現在も稼働しているかは未確認です。
 - 公開用スクリーンショットの撮り直しと、過去の検証で残った可能性のある試験セッションの確認・失効は別工程です。
-- 本番での認証、DB接続、バックアップ復元、容量・性能、全ブラウザー・支援技術の検証は完了していません。
-- 実GitHub APIから承認済みreleaseを取得する接続、本番EC2上のpolling、Docker/Nginx切替、手動復旧の実運用検証は未完了です。
+- v1.0の全業務機能、公開直前のバックアップの復元、EC2再起動後の復帰、容量・性能、ブラウザー・支援技術を広げた検証は残件です。
+- 次回の更新は[手動デプロイ手順](docs/AWS_DEPLOY_RUNBOOK.md#manual-deploy-v1)を参照してください。
 - 公開用の利用者別デモ、新規登録、実メール本人確認は未実装です。
 
 詳しい設計・学習資料は[会議フロー](docs/MEETING_FLOW.md)、[所属管理](docs/MEMBERSHIP_AND_HISTORY.md)、[非機能要件](docs/NON_FUNCTIONAL_REQUIREMENTS.md)、[学習ガイド](docs/LEARNING_GUIDE.html)を参照してください。READMEの記載は実装・検証の状態を分けており、公開や本番CDの承認を示しません。
