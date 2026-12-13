@@ -6,7 +6,7 @@
 
 ## SSHによるアプリ配信（ローカル実装）
 
-GitHub Actionsで **SiteFlow SSH release** を開き、mainを指定して実行する。既存CIのDockerビルド・スモークテスト・GHCR公開が成功したコミットだけを受け付ける。ワークフローの概要に出るコミットとdigestを確認し、**SiteFlow SSH release** の production ジョブを承認する。従来のCIに表示される release-approved は保留したままにする。配信はCIと独立して実行されるため、後続のmain CIが始まっても進行中の配信は取り消されない。承認待ちの間にmainが進んだ場合は、SSH接続前に配信を拒否する。
+mainへの反映後、既存CIのDockerビルド・スモークテスト・GHCR公開が成功すると **SiteFlow SSH release** が自動で始まる。概要に出るコミットとdigestを確認し、このワークフローの production ジョブを承認する。旧方式の release-approved はリポジトリ変数 SITEFLOW_RELEASE_ENABLED が true の場合だけ承認待ちになる。旧方式のリポジトリ変数は未設定または false のまま維持する。配信はCIと独立しているため、後続のmain CIが始まっても進行中の配信は取り消されない。承認待ちの間にmainが進んだ場合は、SSH接続前に配信を拒否する。
 
 ### 初回だけの準備（別途承認後）
 

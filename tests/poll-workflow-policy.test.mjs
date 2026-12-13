@@ -6,6 +6,20 @@ import { PINNED_PATHS } from '../deploy/poll/transport.mjs';
 import fs from 'node:fs';
 import { createReleaseRecord, releaseEnabled } from '../deploy/release-record.mjs';
 const SHA = 'a'.repeat(40);
+
+test('SSH配信は同一リポジトリのmain CI成功で起動し、承認後も対象コミットを固定する', () => {
+  const workflow = fs.readFileSync('.github/workflows/siteflow-ssh-release.yml', 'utf8').replaceAll('\r\n', '\n');
+  assert.match(workflow, /  workflow_run:\n    workflows: \[Docker Build and Smoke Test\]\n    branches: \[main\]\n    types: \[completed\]/);
+  assert.match(workflow, /head_repository\.full_name == github\.repository/);
+  assert.match(workflow, /path == '\.github\/workflows\/ci\.yml'/);
+  assert.match(workflow, /event == 'push' &&\n      github\.event\.workflow_run\.conclusion == 'success'/);
+  assert.match(workflow, /ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/);
+  assert.match(workflow, /needs: image[\s\S]*environment: production[\s\S]*group: siteflow-ssh-production\n      cancel-in-progress: false/);
+  assert.match(workflow, /RELEASE_SHA: \$\{\{ needs\.image\.outputs\.sha \}\}/);
+  assert.match(workflow, /SITEFLOW_SSH_RELEASE_ENABLED" != true[\s\S]*git\/ref\/heads\/main[\s\S]*uses: tailscale\/github-action/);
+  assert.doesNotMatch(workflow, /workflow_dispatch:|GITHUB_SHA/);
+});
+
 function fixture() {
   const files = {}, hashes = {};
   for (const path of PINNED_PATHS) {
@@ -46,7 +60,7 @@ function pollingWorkflowContract(text) {
   assert.match(text, /concurrency:\n  group: siteflow-ci-\$\{\{ github.ref \}\}\n  cancel-in-progress: true\n/);
   assert.match(build, /outputs:\n      digest: \$\{\{ steps.publish.outputs.digest \}\}\n      migration_digest: \$\{\{ steps.publish.outputs.migration_digest \}\}/);
   assert.match(release, /^    needs: docker-build\n/);
-  assert.match(release, /if: github.repository == 'syucream02\/siteflow' && github.event_name == 'push' && github.ref == 'refs\/heads\/main' && github.run_attempt == 1\n/);
+  assert.match(release, /if: github.repository == 'syucream02\/siteflow' && github.event_name == 'push' && github.ref == 'refs\/heads\/main' && github.run_attempt == 1 && vars.SITEFLOW_RELEASE_ENABLED == 'true'\n/);
   assert.match(release, /    environment: production\n    permissions:\n      contents: read\n    steps:/);
   assert.match(release, /ref: \$\{\{ github.sha \}\}\n          persist-credentials: false/);
   assert.match(release, /id: release-switch\n        env:\n          SITEFLOW_RELEASE_ENABLED: \$\{\{ vars.SITEFLOW_RELEASE_ENABLED \}\}\n        run: node deploy\/release-record.mjs --check-gate/);

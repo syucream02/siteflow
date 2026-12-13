@@ -33,7 +33,7 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">現在地はv1.1の自動配信に向けたローカル準備。v1.0は独自ドメインで手動公開済み。簡易CDの実機接続と初回配信は承認後に確認する。</p>
+  <p class="small muted" style="margin-top:12px">v1.0を公開したまま、v1.1の自動配信に向けた実機設定とSSH接続を確認。初回配信は別途承認後に行う。</p>
   <details><summary>本番公開時に何を確かめたか</summary>
     <p>ブラウザー → HTTPS・Nginx → Next.js → TLS・MySQL</p>
     <p>readinessは公開経路からアプリが応答できることを確認する。ログインでは認証を、案件の保存と再取得では業務操作と保存結果を確かめる。</p>
@@ -4037,6 +4037,24 @@
     }
   ],
   "journal": [
+    {
+      "date": "2026-12-13",
+      "title": "SSH配信先を準備し、main CI成功から自動で承認へ進める",
+      "changes": [
+        "CIタグ付きの一時端末から、EC2の配信用SSHと接続先制限を確認した。",
+        "従来のv1.0を公開したまま、systemdの管理記録とNginxの上流設定を配信用に整えた。",
+        "mainのCI成功に連動して配信を開始し、productionで対象イメージを承認する形にした。"
+      ],
+      "why": "CIが成功したコミットのイメージを固定すると、承認者がどの版を配信するか確認できる。",
+      "proof": "SSHのTCP 22成功とTCP 443拒否、HTTPSの3101応答、MySQLのhealthy、既存コンテナのIDと起動時刻の一致を確認。関連Node.jsテスト204件成功。",
+      "limit": "mainでの自動起動、production承認、初回の本番配信は未実施。",
+      "topic": "public-proxy",
+      "files": [
+        ".github/workflows/siteflow-ssh-release.yml",
+        "docs/AWS_DEPLOY_RUNBOOK.md",
+        "docs/VERIFICATION.md"
+      ]
+    },
     {
       "date": "2026-12-13",
       "title": "既存CIとSSHをつないでアプリ配信を準備",
