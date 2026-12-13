@@ -107,7 +107,8 @@ jobs:
   # LOCAL PREPARATION ONLY: pins verified; GitHub reflection/production deployment need separate approval.
   release-approved:
     needs: docker-build
-    if: github.repository == 'syucream02/siteflow' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    # Check the repository-level switch before waiting for legacy approval.
+    if: github.repository == 'syucream02/siteflow' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.SITEFLOW_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
     permissions:

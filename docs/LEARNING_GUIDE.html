@@ -33,7 +33,7 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">現在地：2026年12月2日にSiteFlow v1.0を独自ドメインで手動公開。公開HTTPSでトップページ、readiness、既存アカウントでのログインを確認。次はポートフォリオの機能開発を優先し、CDは保留。</p>
+  <p class="small muted" style="margin-top:12px">v1.0を公開したまま、v1.1の自動配信に向けた実機設定とSSH接続を確認。初回配信は別途承認後に行う。</p>
   <p class="small muted">2026年12月12日は、SiteFlow v1.1のLPを別作業ツリーで更新。案件の進捗比較から会議後の引き継ぎまでを、架空の同一案件で紹介する。v1.1はローカル確認段階。</p>
   <p class="small muted">2026年12月13日は、同じ別作業ツリーでワークスペースの共通レイアウトと案件一覧・検索を更新。スマートフォンでは通常一覧の先頭案件が初期表示に収まった。</p>
   <p class="small muted">同日の第2段階では、案内アイコンを揃え、案件詳細と進捗更新を整理した。案件の現在値、未保存の入力、競合時に取得した最新値を画面で読み分けられる。</p>
@@ -4059,6 +4059,42 @@
     }
   ],
   "journal": [
+    {
+      "date": "2026-12-13",
+      "title": "SSH配信先を準備し、main CI成功から自動で承認へ進める",
+      "changes": [
+        "CIタグ付きの一時端末から、EC2の配信用SSHと接続先制限を確認した。",
+        "従来のv1.0を公開したまま、systemdの管理記録とNginxの上流設定を配信用に整えた。",
+        "mainのCI成功に連動して配信を開始し、productionで対象イメージを承認する形にした。"
+      ],
+      "why": "CIが成功したコミットのイメージを固定すると、承認者がどの版を配信するか確認できる。",
+      "proof": "SSHのTCP 22成功とTCP 443拒否、HTTPSの3101応答、MySQLのhealthy、既存コンテナのIDと起動時刻の一致を確認。関連Node.jsテスト204件成功。",
+      "limit": "mainでの自動起動、production承認、初回の本番配信は未実施。",
+      "topic": "public-proxy",
+      "files": [
+        ".github/workflows/siteflow-ssh-release.yml",
+        "docs/AWS_DEPLOY_RUNBOOK.md",
+        "docs/VERIFICATION.md"
+      ]
+    },
+    {
+      "date": "2026-12-13",
+      "title": "既存CIとSSHをつないでアプリ配信を準備",
+      "changes": [
+        "既存CIがGHCRに公開したイメージをdigestで固定し、GitHubのproduction承認後にSSHで配信するワークフローを追加。",
+        "既存のEBSとコンテナ照合を使い、候補のreadiness確認後にNginxを切り替える。切替に失敗した場合は直前の経路に戻す。",
+        "DBのschema hashが異なる場合は自動配信を止め、手動のDB変更手順へ進む。"
+      ],
+      "why": "CIはイメージを作って検証し、配信は承認したイメージを公開する。処理を分けると、後続のCIが進行中の配信を取り消さない。",
+      "proof": "ローカルで配信対象の形式、schema hash不一致、候補のreadiness失敗、HTTPS切替失敗と復旧を代替処理で確認。件数はVERIFICATION.mdを参照。",
+      "limit": "GitHub ActionsからEC2への接続、実コンテナの切替と切り戻し、v1.1の本番配信は未検証。",
+      "topic": "public-proxy",
+      "files": [
+        ".github/workflows/siteflow-ssh-release.yml",
+        "deploy/ssh-release.py",
+        "docs/AWS_DEPLOY_RUNBOOK.md"
+      ]
+    },
     {
       "date": "2026-12-13",
       "title": "専用MySQLと実認証でリリース前確認",

@@ -42,13 +42,15 @@ class ManualReleaseTests(unittest.TestCase):
             def read(self, _limit):
                 return b'{"ok":true}'
 
-        with patch.object(mod, 'PUBLIC', 'https://siteflow.invalid'), \
+        with patch.object(mod, 'PUBLIC', 'https://siteflow-public-fixture.test.com'), \
              patch.object(mod.urllib.request, 'urlopen', return_value=Response()) as urlopen:
             mod.ready()
+            mod.ready(3102)
 
-        request = urlopen.call_args.args[0]
-        self.assertEqual(request.full_url, 'http://127.0.0.1:3001/api/ready')
-        self.assertEqual(request.get_header('Host'), 'siteflow.invalid')
+        legacy, current = (call.args[0] for call in urlopen.call_args_list)
+        self.assertEqual(legacy.full_url, 'http://127.0.0.1:3001/api/ready')
+        self.assertEqual(current.full_url, 'http://127.0.0.1:3102/api/ready')
+        self.assertEqual(current.get_header('Host'), 'siteflow-public-fixture.test.com')
 
     def test_unknown_mode_has_no_container_action(self):
         with patch.object(mod.sys, 'argv', ['tool', 'publish']), patch.object(mod, 'run') as run:
