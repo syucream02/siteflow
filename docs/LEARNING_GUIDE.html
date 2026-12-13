@@ -33,7 +33,7 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">現在地：2026年12月2日にSiteFlow v1.0を独自ドメインで手動公開。公開HTTPSでトップページ、readiness、既存アカウントでのログインを確認。次はポートフォリオの機能開発を優先し、CDは保留。</p>
+  <p class="small muted" style="margin-top:12px">現在地はv1.1の自動配信に向けたローカル準備。v1.0は独自ドメインで手動公開済み。簡易CDの実機接続と初回配信は承認後に確認する。</p>
   <details><summary>本番公開時に何を確かめたか</summary>
     <p>ブラウザー → HTTPS・Nginx → Next.js → TLS・MySQL</p>
     <p>readinessは公開経路からアプリが応答できることを確認する。ログインでは認証を、案件の保存と再取得では業務操作と保存結果を確かめる。</p>
@@ -67,7 +67,7 @@
 <!-- 更新する場所：headerの現在地と、このJSONのupdated・topics・journal。履歴とテーマIDを保ち、秘密情報は書かない。 -->
 <script id="learning-data" type="application/json">
 {
-  "updated": "2026-12-02",
+  "updated": "2026-12-13",
   "topics": [
     {
       "status": "ローカル実装・自動検証済み、本番未反映",
@@ -4037,6 +4037,24 @@
     }
   ],
   "journal": [
+    {
+      "date": "2026-12-13",
+      "title": "既存CIとSSHをつないでアプリ配信を準備",
+      "changes": [
+        "既存CIがGHCRに公開したイメージをdigestで固定し、GitHubのproduction承認後にSSHで配信するワークフローを追加。",
+        "既存のEBSとコンテナ照合を使い、候補のreadiness確認後にNginxを切り替える。切替に失敗した場合は直前の経路に戻す。",
+        "DBのschema hashが異なる場合は自動配信を止め、手動のDB変更手順へ進む。"
+      ],
+      "why": "CIはイメージを作って検証し、配信は承認したイメージを公開する。処理を分けると、後続のCIが進行中の配信を取り消さない。",
+      "proof": "ローカルで配信対象の形式、schema hash不一致、候補のreadiness失敗、HTTPS切替失敗と復旧を代替処理で確認。件数はVERIFICATION.mdを参照。",
+      "limit": "GitHub ActionsからEC2への接続、実コンテナの切替と切り戻し、v1.1の本番配信は未検証。",
+      "topic": "public-proxy",
+      "files": [
+        ".github/workflows/siteflow-ssh-release.yml",
+        "deploy/ssh-release.py",
+        "docs/AWS_DEPLOY_RUNBOOK.md"
+      ]
+    },
     {
       "date": "2026-12-02",
       "title": "SiteFlow v1.0を独自ドメインで手動公開",

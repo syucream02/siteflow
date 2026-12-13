@@ -4,6 +4,37 @@
 
 > REQUIRES_APPROVED_* は公開用の未設定値です。実運用値として適用せず、対象環境とバックアップ・復旧手順を別途確認してください。運用原本はリポジトリ外のアクセス制限された保管先へ退避しています。
 
+## SSHによるアプリ配信（ローカル実装）
+
+GitHub Actionsで **SiteFlow SSH release** を開き、mainを指定して実行する。既存CIのDockerビルド・スモークテスト・GHCR公開が成功したコミットだけを受け付ける。ワークフローの概要に出るコミットとdigestを確認し、**SiteFlow SSH release** の production ジョブを承認する。従来のCIに表示される release-approved は保留したままにする。配信はCIと独立して実行されるため、後続のmain CIが始まっても進行中の配信は取り消されない。承認待ちの間にmainが進んだ場合は、SSH接続前に配信を拒否する。
+
+### 初回だけの準備（別途承認後）
+
+1. production環境がmain限定で、必要なレビュアー承認とバイパス禁止が有効なことを確認する。従来の SITEFLOW_RELEASE_ENABLED は false のままにし、旧方式の設定は保持する。新方式の SITEFLOW_SSH_RELEASE_ENABLED は接続試験が済むまで本番で有効にしない。
+2. EC2をTailscaleへ参加させる。Tailscaleのアクセスポリシーで tag:siteflow-ci から配信先EC2のTCP 22だけを許可し、既存の広い許可ルールと重なっていないか確認する。GitHub runnerには一時ノードを発行する専用OAuthクライアントを使い、そのタグの認証キー発行権限に限定する。GitHub runner向けに公開側のSSHポートは開放しない。現在の運用者用SSH経路は維持する。
+3. EC2に専用ユーザー siteflow-deploy を作り、Dockerグループや汎用sudo権限を付与しない。root所有で配信ユーザーが書き換えられない authorized_keys に、鍵オプション restrict と強制コマンドを指定する。強制コマンドは下記の固定エントリーで、sudoersも同じコマンドと引数だけを許可し、任意引数は許可しない。-n は対話なし、-I はPythonを分離モードにする指定。コマンドは標準入力から配信対象を受け取り、成功時には公開先と管理記録が切り替わる。
+
+   ~~~text
+   sudo -n /usr/bin/python3 -I /usr/local/lib/siteflow/ssh-release.py
+   ~~~
+
+4. production環境の変数 SITEFLOW_SSH_HOST にEC2のMagicDNS完全修飾名を設定する。秘密情報は SITEFLOW_TAILSCALE_CLIENT_ID、SITEFLOW_TAILSCALE_CLIENT_SECRET、SITEFLOW_SSH_KEY、SITEFLOW_SSH_KNOWN_HOSTS に保存する。known_hosts には既存の管理経路で照合したEC2のSSH公開ホスト鍵を登録する。GHCRが非公開の場合はホスト側に対象パッケージの読み取り資格情報を用意する。
+5. 稼働中の手動デプロイ構成とリポジトリのテンプレートを照合して退避する。EBSの照合値、既存の秘密ファイルの保護とマウント、アプリの環境変数・Docker設定、公開Originを照合してから、起動・監視ヘルパーと配信スクリプトをroot所有で配置する。管理記録 release.json に app（初回は稼働中の名前と3101）と、照合済みの本番DBに対応する schemaHash を加える。schema hashは既存のPrisma schemaとmigrationファイルの内容をもとに算出する。本番の記録をGitに追加しない。
+6. HTTPSの既存プロキシ位置に /etc/nginx/siteflow-app-upstream.conf を読み込ませる。上流ファイルは次の2行で初期化し、配信スクリプトは空いている3101/3102へ入れ替える。Nginx側でアプリの同名ヘッダーを隠し、同じlocationから X-SiteFlow-Release-Port に $siteflow_release_port を返す。既存のヘッダー、TLS、ACME、転送設定を維持したまま、公開ドメインのTLSでreadinessと現在のポートが一致することを確認する。EC2のメモリとDocker領域に新旧コンテナを併走できる余裕があるかも確認する。
+
+   ~~~nginx
+   proxy_pass http://127.0.0.1:3101;
+   set $siteflow_release_port 3101;
+   ~~~
+
+### 失敗を確認したとき
+
+- DBのschema hashが異なる場合はDocker操作の前に停止する。schema hashだけでは本番DBの直接変更、データ移行やDB権限の変更を検知できない。これらを伴う場合も手動デプロイ手順へ進み、適用・照合後にホスト側の記録を更新する。
+- 切替前の失敗時は従来アプリの配信を続ける。切替後のHTTPS確認が失敗した場合は、従来のNginx設定を再読込し、従来のreadinessを再確認する。復旧確認も失敗した場合は、両コンテナを保持して手動確認に移る。
+- 配信成功後に問題が判明した場合は、前回の管理記録 release.previous.json と保持した旧コンテナを使う。管理者が記録のID・イメージ・ポート・EBSを照合し、旧コンテナを起動してreadinessを確認する。Nginxの上流を旧ポートへ戻してHTTPSで確認した後、release.jsonを旧記録に戻し、systemdの監視結果を確認する。手動操作中は配信を開始しない。アプリの切り戻しでMySQLは変更しない。
+
+ローカルでは成功、候補起動後のreadiness失敗、HTTPS切替失敗時の切り戻しをテストする。初回の実機では、接続元制限、強制コマンド、GHCR取得、systemd照合とNginx切替／復旧を承認済みの環境で確認してからv1.1を配信する。
+
 <a id="manual-deploy-v1"></a>
 
 ## 次回以降の手動デプロイ

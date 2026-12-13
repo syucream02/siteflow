@@ -1,0 +1,98 @@
+name: SiteFlow SSH release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    if: github.repository == 'syucream02/siteflow' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+      schema: ${{ steps.image.outputs.schema }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require a successful main CI image build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.workflow_runs[0] | select(.run_attempt == 1) | .id')
+          [[ "$run" =~ ^[1-9][0-9]*$ ]]
+          # The legacy approval job may still be waiting. Require the build that also publishes GHCR.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/attempts/1/jobs" \
+            | jq -e 'any(.jobs[]; .name == "docker-build" and .conclusion == "success" and any(.steps[]; .name == "Tag and push Docker image" and .conclusion == "success"))'
+      - uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Resolve the image before approval
+        id: image
+        run: |
+          set -euo pipefail
+          digest=$(docker buildx imagetools inspect "ghcr.io/syucream02/siteflow:$GITHUB_SHA" | awk '/^Digest:/ {print $2}')
+          schema=$(node --input-type=module -e 'import {schemaHash} from "./deploy/schema-hash.mjs"; console.log(schemaHash())')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$schema" =~ ^[a-f0-9]{64}$ ]]
+          printf 'digest=%s\nschema=%s\n' "$digest" "$schema" >> "$GITHUB_OUTPUT"
+          printf 'Commit: `%s`\n\nImage: `ghcr.io/syucream02/siteflow@%s`\n' "$GITHUB_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    if: github.repository == 'syucream02/siteflow' && github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: siteflow-ssh-production
+      cancel-in-progress: false
+    steps:
+      - name: Check the SSH release switch and main head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITEFLOW_SSH_RELEASE_ENABLED: ${{ vars.SITEFLOW_SSH_RELEASE_ENABLED }}
+        run: |
+          set -euo pipefail
+          if [[ "$SITEFLOW_SSH_RELEASE_ENABLED" != true ]]; then
+            echo 'SSH release disabled' >&2
+            exit 1
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]]
+      # tailscale/github-action v4, resolved to its reviewed commit.
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
+        with:
+          oauth-client-id: ${{ secrets.SITEFLOW_TAILSCALE_CLIENT_ID }}
+          oauth-secret: ${{ secrets.SITEFLOW_TAILSCALE_CLIENT_SECRET }}
+          tags: tag:siteflow-ci
+          ping: ${{ vars.SITEFLOW_SSH_HOST }}
+      - name: Deploy the approved digest over SSH
+        env:
+          SSH_HOST: ${{ vars.SITEFLOW_SSH_HOST }}
+          SSH_KEY: ${{ secrets.SITEFLOW_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SITEFLOW_SSH_KNOWN_HOSTS }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+          SCHEMA_HASH: ${{ needs.image.outputs.schema }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_HOST" =~ ^[a-z0-9][a-z0-9.-]+\.ts\.net$ ]]
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$SCHEMA_HASH" =~ ^[a-f0-9]{64}$ ]]
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f -- "$dir/key" "$dir/known_hosts"; rmdir -- "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          printf '%s %s %s\n' "$GITHUB_SHA" "$DIGEST" "$SCHEMA_HASH" | \
+            ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" "siteflow-deploy@$SSH_HOST"

@@ -1,3 +1,10 @@
+## 2026-12-13 SSHによるアプリ配信のローカル検証
+
+- 新規Pythonテスト7件成功。固定形式の承認対象、DB変更による中断、正常切替、候補のreadiness失敗、HTTPS切替失敗時の復旧、復旧失敗時のコンテナ保持、HTTPS応答ポートの照合を確認した。DockerとNginxはテスト用の代替処理で検証した。
+- 起動・監視の既存Pythonテスト12件成功。通信はテスト用の代替応答を使い、既存のポートと3102の両方で公開OriginをHostとして送ることを確認した。
+- イメージ照合、旧ポーリングワークフロー、旧AWS配信と復旧のNode.jsテスト203件成功。既存のCI定義は変更していない。
+- GitHub Actions上での実行、production承認、Tailscale経由のSSH、EC2でのGHCR取得・コンテナ起動・HTTPS切替・切り戻し・再起動後の動作は未検証。[初回準備と復旧手順](AWS_DEPLOY_RUNBOOK.md#sshによるアプリ配信ローカル実装)
+
 <a id="siteflow-v10-production-verification"></a>
 
 ## 2026-12-02 SiteFlow v1.0の本番手動公開
