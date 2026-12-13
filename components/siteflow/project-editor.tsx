@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { parseProjectArchiveInput, availableProjectStatusTargets, parseChangeProjectStatusInput, planProjectStatusChange, parseChangeProjectAssigneesInput, parseEditProjectInput, parseUpdateProjectProgressInput, type ProjectBasicFields, type ProjectStatus } from '@/lib/siteflow/domain';
+import { parseProjectArchiveInput, availableProjectStatusTargets, parseChangeProjectStatusInput, planProjectStatusChange, parseChangeProjectAssigneesInput, parseEditProjectInput, parseUpdateProjectProgressInput, planProjectProgressUpdate, type ProjectBasicFields, type ProjectStatus } from '@/lib/siteflow/domain';
 import { ApiError, message, request, resultUnknown, statusLabels, type Page, type Resource } from './workspace-api';
 import styles from './connected-workspace.module.css';
 import { confirmNavigation, sameSelection, useDraftGuard } from './draft-guard';
@@ -43,8 +43,14 @@ export function ProjectEditor({ teamId, projectId, mode, signedOut, saved, cance
       .catch(error => { if (!controller.signal.aborted) { if (error instanceof ApiError && error.status === 401) onSignedOut.current(); else setInitial({ phase: 'error', message: message(error) }); } });
     return () => controller.abort();
   }, [path, mode, reload]);
-  return <section className={styles.projectPanel} aria-labelledby="editor-title" data-project-editor={mode}>
-    <div className={styles.panelHeading}><h2 id="editor-title" ref={heading} tabIndex={-1}>{titles[mode]}</h2><button disabled={saving} onClick={() => { if (confirmNavigation()) cancel(); }}>入力を破棄して戻る</button></div>
+  return <section className={mode === 'progress' ? styles.progressEditor : styles.projectPanel} aria-labelledby="editor-title" data-project-editor={mode}>
+    <div className={mode === 'progress' ? styles.projectDetailHeader : styles.panelHeading}>
+      <div className={styles.projectDetailHeading}>
+        {mode === 'progress' && initial.phase === 'ready' && <p className={styles.projectCode}>{initial.value.project.name}</p>}
+        <h2 id="editor-title" ref={heading} tabIndex={-1}>{titles[mode]}</h2>
+      </div>
+      <button type="button" disabled={saving} onClick={() => { if (confirmNavigation()) cancel(); }}>{mode === 'progress' ? '詳細へ戻る' : '入力を破棄して戻る'}</button>
+    </div>
     {initial.phase === 'loading' && <p className={styles.feedback} role="status">編集前の情報を読み込んでいます…</p>}
     {initial.phase === 'error' && <div className={styles.feedback}><p role="alert" className={styles.error}>{initial.message}</p><button onClick={() => { setInitial({ phase: 'loading' }); setReload(value => value + 1); }}>編集情報を再取得する</button><button onClick={cancel}>詳細へ戻る</button></div>}
     {initial.phase === 'ready' && <EditorForm initial={initial.value} path={path} teamId={teamId} mode={mode} signedOut={signedOut} saved={saved} cancel={cancel} savingChanged={updateSaving} />}
@@ -144,18 +150,36 @@ function EditorForm({ initial, path, teamId, mode, signedOut, saved, cancel, sav
       }
     } finally { posting.current = false; callbacks.current.savingChanged(false); if (active.current) setBusy(false); }
   }
+  const progressInput = mode === 'progress' && progress !== '' ? Number(progress) : NaN;
+  const validProgress = Number.isInteger(progressInput) && progressInput >= 0 && progressInput <= 100;
+  const progressChange = validProgress ? progressInput - reviewedProject.progress : null;
+  const parsedProgress = mode === 'progress' ? parseUpdateProjectProgressInput({ expectedVersion: version, progress: progressInput, comment }) : null;
+  const progressPlan = parsedProgress && planProjectProgressUpdate(reviewedProject, parsedProgress);
   const candidates = new Map<string, Person>();
   const statusTargets = availableProjectStatusTargets(reviewedProject.status);
   for (const person of [initial.project.primaryAssignee, ...initial.supports, ...(members.phase === 'ready' ? members.value.items : [])]) candidates.set(person.userId, person);
-  return <form aria-label={titles[mode]} className={styles.createForm} onSubmit={submit} aria-busy={busy}>
+  return <form aria-label={titles[mode]} className={mode === 'progress' ? styles.progressForm : styles.createForm} onSubmit={submit} aria-busy={busy}>
+    {mode === 'progress' && <div className={styles.progressEditorSummary}>
+      <dl className={styles.progressPreview}>
+        <div><dt>現在の進捗</dt><dd>{reviewedProject.progress}％<progress className={styles.workspaceProgress} value={reviewedProject.progress} max={100} aria-label="現在の進捗" /></dd></div>
+        <div><dt>入力した進捗 <small>未保存</small></dt><dd>{validProgress ? `${progressInput}％` : '—'}{validProgress && <progress className={styles.workspaceProgress} value={progressInput} max={100} aria-label="入力した進捗（未保存）" />}</dd></div>
+        <div className={styles.progressDelta}><dt>増減</dt><dd data-direction={progressChange === null ? undefined : Math.sign(progressChange)}>{progressChange === null ? '—' : progressChange === 0 ? '変化なし' : `${progressChange > 0 ? '＋' : '−'}${Math.abs(progressChange)}ポイント`}</dd></div>
+      </dl>
+    </div>}
     <p className={styles.help}>管理者・現在の主担当・副担当が保存できます。{busy ? '保存中です。' : needsReview ? uncertain ? '保存結果は不明です。最新版と比較してください。' : '更新競合で保存できませんでした。最新版と比較してください。' : error ? '保存できませんでした。入力を確認してください。' : dirty ? '未保存の入力があります。' : '未変更です。'}</p>
     {mode === 'basic' && <p className={styles.help}>編集開始時から変更した項目だけを保存します。変更しない項目は、他の人が保存した最新の値を保持します。</p>}
     {(mode === 'archive' || mode === 'restore') && <div className={styles.notice}><strong>{reviewedProject.name}</strong><p>状態：{statusLabels[reviewedProject.status]} · 進捗 {reviewedProject.progress}％</p>{mode === 'archive' ? <p>通常一覧から外して保管します。案件と履歴は削除せず、状態・進捗も変えません。</p> : <p>通常一覧へ戻します。担当者全員を確認し、必要なら選び直してください。状態と進捗は保持し、完了済みでも自動で再開しません。</p>}</div>}
-    <fieldset disabled={busy} className={styles.createFields}><legend>{titles[mode]}</legend>
+    <fieldset disabled={busy} className={styles.createFields}><legend>{mode === 'progress' ? '更新する内容' : titles[mode]}</legend>
       {mode === 'basic' && (Object.keys(fieldLabels) as (keyof ProjectBasicFields)[]).map(key => <div className={styles.editField} key={key}><label htmlFor={`edit-${key}`}>{fieldLabels[key]}{key === 'name' || key === 'dueDate' ? '（必須）' : '（任意）'}</label>
         {key === 'summary' || key === 'notes' ? <textarea id={`edit-${key}`} rows={3} maxLength={limits[key]} value={draft[key]} onChange={e => setDraft(previous => ({ ...previous, [key]: e.target.value }))} />
           : <input id={`edit-${key}`} type={key === 'dueDate' ? 'date' : 'text'} required={key === 'name' || key === 'dueDate'} maxLength={key === 'dueDate' ? undefined : limits[key]} min={key === 'dueDate' ? '1000-01-01' : undefined} max={key === 'dueDate' ? '9999-12-31' : undefined} value={draft[key]} onChange={e => setDraft(previous => ({ ...previous, [key]: e.target.value }))} />}</div>)}
-      {mode === 'progress' && <><label htmlFor="edit-progress">進捗（必須・0〜100の整数）</label><input id="edit-progress" type="number" min={0} max={100} step={1} required value={progress} onChange={e => setProgress(e.target.value)} /><label htmlFor="edit-comment">変更メモ（任意・2000文字以内）</label><textarea id="edit-comment" rows={3} maxLength={2000} value={comment} onChange={e => setComment(e.target.value)} /><p className={styles.help}>100％でも自動で完了にはなりません。メモだけを保存することはできません。</p></>}
+      {mode === 'progress' && <>
+        <label htmlFor="edit-progress">新しい進捗（必須・0〜100の整数）</label>
+        <div className={styles.progressInput}><input id="edit-progress" type="number" min={0} max={100} step={1} required value={progress} onChange={e => setProgress(e.target.value)} aria-describedby="edit-progress-help" /><span aria-hidden="true">％</span></div>
+        <p className={styles.help} id="edit-progress-help">100％でも自動で完了にはなりません。保存には進捗の変更が必要です。{progressPlan && !progressPlan.ok && progressPlan.code === 'PROJECT_COMPLETED' && ' 完了した案件の進捗は更新できません。'}</p>
+        <label htmlFor="edit-comment">変更メモ（任意・2000文字以内）</label>
+        <textarea id="edit-comment" rows={3} maxLength={2000} value={comment} onChange={e => setComment(e.target.value)} />
+      </>}
       {mode === 'status' && <>
         <p className={styles.detailStatus}>確認した現在の状態：{statusLabels[reviewedProject.status]} · 進捗 {reviewedProject.progress}％</p>
         <p className={styles.help}>完了は「確認待ち・進捗100％」のときに選べます。進捗はこの操作では変更しません。</p>
@@ -192,6 +216,6 @@ function EditorForm({ initial, path, teamId, mode, signedOut, saved, cancel, sav
         {mode === 'status' && <><div><dt>状態・進捗</dt><dd>編集開始時：{statusLabels[initial.project.status]}・{initial.project.progress}％<br />最新：{statusLabels[latest.value.project.status]}・{latest.value.project.progress}％<br />あなたの変更先：{status ? statusLabels[status] : '未選択'}</dd></div><div><dt>入力したメモ・理由</dt><dd>{comment || 'なし'}</dd></div></>}
       </dl><button type="button" onClick={() => { setVersion(latest.value.project.version); setReviewedProject(latest.value.project); setNeedsReview(false); setLatest(null); setError(''); }}>比較しました。入力を保持して保存可能にする</button></>}
     </div>}
-    <div className={styles.createActions}><button className={styles.primary} disabled={busy || needsReview || latest?.phase === 'loading' || (mode === 'assignees' || mode === 'restore') && (members.phase !== 'ready' || memberBusy)}>{busy ? '保存しています…' : mode === 'archive' ? 'アーカイブを確定する' : mode === 'restore' ? '担当を確認して復元する' : '変更を保存する'}</button><button type="button" disabled={busy} onClick={() => { if (confirmNavigation()) cancel(); }}>入力を破棄して詳細へ戻る</button></div>
+    <div className={styles.createActions}><button className={styles.primary} disabled={busy || needsReview || latest?.phase === 'loading' || mode === 'progress' && (!progressPlan || !progressPlan.ok || !progressPlan.changed) || (mode === 'assignees' || mode === 'restore') && (members.phase !== 'ready' || memberBusy)}>{busy ? '保存しています…' : mode === 'archive' ? 'アーカイブを確定する' : mode === 'restore' ? '担当を確認して復元する' : '変更を保存する'}</button><button type="button" disabled={busy} onClick={() => { if (confirmNavigation()) cancel(); }}>{mode === 'progress' ? 'キャンセル' : '入力を破棄して詳細へ戻る'}</button></div>
   </form>;
 }
