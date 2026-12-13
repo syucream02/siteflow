@@ -1,0 +1,101 @@
+.page {
+  max-width: 1060px;
+  display: grid;
+  gap: 20px;
+}
+
+.page h2, .page h3, .page h4, .page h5, .page p, .page dl { margin: 0; }
+.page p[class] { margin-block: 0; }
+.page h2 { font-size: clamp(24px, 3vw, 30px); }
+.page h3 { font-size: clamp(21px, 3vw, 26px); overflow-wrap: anywhere; }
+.page h4 { font-size: 17px; }
+.page h5 { font-size: 16px; }
+.page button { min-height: 40px; }
+.page :is(h3, h5, summary, [role='alert']):focus-visible { outline: 2px solid var(--workspace-green); outline-offset: 4px; }
+
+.pageHeading, .projectHeading, .sectionHeading, .confirmActions, .footer, .noteFooter, .actionHeading, .candidate {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.pageHeading { padding-bottom: 14px; border-bottom: 1px solid var(--workspace-line); }
+.body, .project, .comparison, .records, .actions, .actionEditor { display: grid; gap: 14px; min-width: 0; }
+.body { gap: 18px; }
+.body > button, .actions > button, .actionEditor > button { justify-self: start; }
+.overview { display: grid; gap: 5px; color: var(--workspace-muted); font-size: 14px; }
+.counts { display: flex; flex-wrap: wrap; gap: 5px 16px; font-weight: 650; color: var(--workspace-ink); }
+.counts span { color: var(--workspace-green); }
+.page .entryChoice { max-width: 520px; min-width: 0; margin: 0; gap: 6px; }
+.entryChoice select { text-overflow: ellipsis; }
+.project { border-top: 1px solid var(--workspace-line); padding-top: 20px; }
+.projectHeading > div, .actionContent { min-width: 0; }
+.projectFacts { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.projectFacts > div { display: flex; gap: 6px; align-items: baseline; font-size: 14px; min-width: 0; }
+.projectFacts dt { color: var(--workspace-muted); flex-shrink: 0; }
+.projectFacts dd { margin: 0; overflow-wrap: anywhere; }
+
+.comparison { padding: 16px; border: 1px solid var(--workspace-line); border-radius: 6px; background: var(--workspace-tint); }
+.values, .notesGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.values { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .75fr); }
+.values > div { display: grid; align-content: start; gap: 6px; }
+.values dt, .values dd span { font-size: 13px; color: var(--workspace-muted); }
+.values small { font-size: 12px; }
+.values dd { margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.values dd strong { font-size: clamp(20px, 3vw, 29px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.delta dd span { display: block; margin-top: 6px; }
+.values progress { margin: 8px 0 6px; }
+.values > div:first-child progress { --workspace-progress-value: #597667; }
+.overview .meetingProgress { margin: 1px 0 3px; max-width: 240px; }
+.delta { border-inline-start: 1px solid var(--workspace-line); padding-inline-start: 16px; }
+.delta dd[data-direction='1'] { color: var(--workspace-green); }
+.delta dd[data-direction='-1'] { color: #993f1a; }
+.comparisonStatus { font-size: 13px; font-weight: 650; }
+.confirmActions > div { margin: 0; }
+
+.records, .actions, .management, .footer { border-top: 1px solid var(--workspace-line); padding-top: 18px; }
+.records { margin-top: 10px; }
+.notesGrid > div { min-width: 0; }
+.records :is(textarea, input, select) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #aebeb4;
+  border-radius: 5px;
+  padding: 9px 10px;
+  background: #fff;
+  color: var(--workspace-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.records textarea { resize: vertical; }
+.records textarea:read-only { background: var(--workspace-tint); }
+.records :is(textarea, input, select):focus-visible { outline: 2px solid var(--workspace-green); outline-offset: 2px; }
+.records p > button { margin: 6px 0 0 8px; }
+.noteFooter { justify-content: flex-start; }
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.toolbar:empty { display: none; }
+.actionList { padding: 0; margin: 0; list-style: none; }
+.actionList > li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--workspace-line); }
+.actionList > .candidate { display: flex; align-items: flex-start; }
+.actionContent { font-weight: 640; overflow-wrap: anywhere; white-space: pre-wrap; }
+.actionEditor { padding: 16px; border: 1px solid var(--workspace-line); border-radius: 6px; }
+.actionEditor :is(input, select) { max-width: 450px; }
+.management summary { width: fit-content; cursor: pointer; font-weight: 650; padding: 8px 0; }
+.management[open] .body { margin-top: 12px; }
+.facilitator { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.footer { font-size: 14px; }
+
+@media (max-width: 560px) {
+  .page { gap: 14px; }
+  .body { gap: 14px; }
+  .comparison, .actionEditor { padding: 12px; }
+  .values { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+  .delta { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: baseline; border-inline-start: 0; border-top: 1px solid var(--workspace-line); padding: 9px 0 0; }
+  .delta dd span { display: inline; margin-inline-start: 8px; }
+  .notesGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .confirmActions { align-items: stretch; flex-direction: column; }
+  .confirmActions > div { flex-direction: row; }
+}

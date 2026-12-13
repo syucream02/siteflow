@@ -4,68 +4,154 @@ import Link from 'next/link';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'SiteFlow | チームの仕事を、ひとつの場所に。',
-  description: '案件の担当・進捗・変更の経緯を共有し、進捗会議の確認事項や次の対応につなげる業務管理ツールです。',
+  title: 'SiteFlow | 案件の進捗を、会議と次の行動につなぐ。',
+  description: '担当者や進捗状況を共有し、前回の会議からの変化を確認。決定事項や未対応の業務を、次の行動につなげる業務管理ツール。',
 };
 
-const features = [
-  { number: '01', title: '案件管理', text: '担当・進捗・状態と変更の経緯を、チームで確認できます。', image: '/siteflow/project-search.png', alt: '架空データで案件名、担当、状態、進捗率を絞り込む案件一覧' },
-  { number: '02', title: '進捗会議と記録', text: '案件の確認状況と前回からの変化を、会議の記録に残します。', image: '/siteflow/meeting-records.png', alt: '架空データの会議画面で相談内容と記録を確認している様子' },
-  { number: '03', title: '対応事項の引き継ぎ', text: '次回までの対応と担当を記録し、未対応の内容を選んで引き継げます。', image: '/siteflow/meeting-records.png', alt: '架空データの会議画面に表示された次回までの対応事項' },
-  { number: '04', title: 'チーム管理', text: 'チームのメンバーや役割を、権限に応じて管理します。', image: '/siteflow/team-management.png', alt: '架空データのチーム設定画面でメンバーと役割を確認している様子' },
-];
+type ScreenProps = {
+  name: string;
+  alt: string;
+  desktop: readonly [width: number, height: number];
+  mobile: readonly [width: number, height: number];
+  caption: string;
+  eager?: boolean;
+};
+
+function Screen({ name, alt, desktop, mobile, caption, eager }: ScreenProps) {
+  return (
+    <figure className={styles.screen}>
+      <picture>
+        <source media="(max-width: 600px)" srcSet={`/siteflow/${name}-mobile.webp`} width={mobile[0]} height={mobile[1]} />
+        <Image
+          src={`/siteflow/${name}.webp`}
+          alt={alt}
+          width={desktop[0]}
+          height={desktop[1]}
+          unoptimized
+          loading={eager ? 'eager' : 'lazy'}
+          fetchPriority={eager ? 'high' : undefined}
+        />
+      </picture>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
 
 export default function Home() {
-  return <main className={styles.page}>
-    <a className={styles.skipLink} href="#main">本文へ移動</a>
-    <header className={styles.header}>
-      <Link className={styles.brand} href="/" aria-label="SiteFlow ホーム">SiteFlow<span>チームの仕事を、ひとつの場所に。</span></Link>
-      <Link className={styles.headerLink} href="/workspace">既存アカウントでログイン</Link>
-    </header>
+  return (
+    <div className={styles.page}>
+      <a className={styles.skipLink} href="#main">本文へ移動</a>
+      <header className={styles.header}>
+        <div className={`${styles.container} ${styles.headerInner}`}>
+          <Link className={styles.brand} href="/">SiteFlow<span aria-hidden="true">.</span></Link>
+          <nav aria-label="メインナビゲーション" className={styles.nav}>
+            <a href="#features">機能</a>
+            <a href="#demo">デモ</a>
+            <Link href="/workspace">ログイン</Link>
+          </nav>
+        </div>
+      </header>
 
-    <div id="main">
-      <section className={styles.hero} aria-labelledby="hero-title">
-        <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}>TEAM PROJECT WORKSPACE</p>
-          <h1 id="hero-title">チームの仕事を、<br />ひとつの場所に。</h1>
-          <p className={styles.lead}>案件の担当・進捗・変更の経緯を共有し、進捗会議の確認事項や次の対応につなげる業務管理ツールです。</p>
+      <main id="main" tabIndex={-1}>
+        <section className={`${styles.container} ${styles.hero}`} aria-labelledby="hero-title">
+          <h1 id="hero-title">案件の進捗を、<br className={styles.heroBreak} />会議と次の行動につなぐ。</h1>
+          <p className={styles.lead}>担当者や進捗状況を共有し、前回の会議からの変化を確認。決定事項や未対応の業務を、次の行動につなげる業務管理ツール。</p>
           <div className={styles.actions}>
-            <Link className={styles.primaryButton} href="/demo">デモを試す<span aria-hidden="true">→</span></Link>
-            <Link className={styles.secondaryButton} href="/workspace">ログイン</Link>
+            <a className={styles.primary} href="#features">機能を見る <span aria-hidden="true">↓</span></a>
+            <Link className={styles.secondary} href="/demo">公開デモを試す</Link>
           </div>
-          <p className={styles.loginHint}>ログインは既存アカウント向けです。新規登録は受け付けていません。</p>
-        </div>
-        <figure className={styles.heroImage}>
-          <div className={styles.heroCrop}><Image src="/siteflow/project-search.png" alt="架空データの案件一覧と検索条件" fill priority sizes="(max-width: 800px) 100vw, 55vw" /></div>
-          <figcaption>統合版の案件一覧 · ローカル検証画面・架空データ</figcaption>
-        </figure>
-      </section>
+          <p className={styles.hint}>公開デモは登録不要の指摘管理体験です。会議や引き継ぎは認証付きワークスペースで利用できます。</p>
 
-      <section className={styles.problem} aria-labelledby="problem-title">
-        <p className={styles.eyebrow}>WHY SITEFLOW</p>
-        <h2 id="problem-title">担当や進捗が分散して、次の動きが見えにくい。</h2>
-        <p>案件の現在地だけでなく、会議で確認したことや、次に誰が対応するかを同じ流れでたどれるようにします。</p>
-      </section>
+          <div className={styles.heroProduct}>
+            <p className={styles.productHeader}>進捗会議</p>
+            <Screen name="lp-meeting" desktop={[1948, 878]} mobile={[764, 956]} eager
+              alt="歩道補修の現地確認。前回40％、今回60％、20ポイント増加。「確認済みにして次へ」ボタンがある。"
+              caption="認証付きワークスペースの会議画面 · 架空データ" />
+          </div>
+        </section>
 
-      <section className={styles.features} aria-labelledby="features-title">
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>WORKFLOW</p><h2 id="features-title">日々の確認を、次の対応へ。</h2></div><p>実装済みの機能を、架空データの画面で紹介します。</p></div>
-        <div className={styles.featureGrid}>
-          {features.map((feature, index) => <article className={styles.featureCard} key={feature.number}>
-            <div className={styles.featureImage}>
-              <Image src={feature.image} alt={feature.alt} width={1440} height={1080} loading={index === 0 ? 'eager' : 'lazy'} />
-              <span>ローカル検証画面</span>
+        <section id="features" className={styles.problem} aria-labelledby="problem-title">
+          <div className={`${styles.container} ${styles.split}`}>
+            <h2 id="problem-title">会議前の情報集めを、<br />ひとつの場所で。</h2>
+            <p>案件の進捗、前回確認した内容、残っている対応が別々の場所にあると、話し合う前に状況をそろえる時間がかかります。SiteFlowでは、案件を起点に会議の記録と次の対応をたどれます。</p>
+          </div>
+        </section>
+
+        <section className={`${styles.container} ${styles.feature} ${styles.split}`} aria-labelledby="projects-title">
+          <div className={styles.featureCopy}>
+            <h2 id="projects-title">確認したい案件を、<br />条件で絞る。</h2>
+            <p>複数の案件が並行しているときは、案件名・番号、担当者、状態、進捗率で検索。たとえば「歩道補修の現地確認」を開く前に、一覧で主担当・納期・進捗を確認できます。</p>
+          </div>
+          <Screen name="lp-projects" desktop={[1692, 1078]} mobile={[764, 1316]}
+            alt="「歩道」で絞り込んだ案件一覧。歩道補修の現地確認など3件の主担当、納期、状態、進捗率が並ぶ。"
+            caption="絞り込んだ案件の担当・納期・進捗を一覧で確認。" />
+        </section>
+
+        <section className={styles.meeting} aria-labelledby="meeting-title">
+          <div className={styles.container}>
+            <div className={`${styles.split} ${styles.sectionIntro}`}>
+              <h2 id="meeting-title">前回からの変化と、<br />決まったことを残す。</h2>
+              <p>会議では前回の有効な確認記録と進捗・状態を比較できます。歩道補修の現地確認では40％から60％に進んだことを確認し、相談の内容と決定事項を案件ごとに保存します。</p>
             </div>
-            <div className={styles.featureText}><span className={styles.featureNumber}>{feature.number}</span><h3>{feature.title}</h3><p>{feature.text}</p></div>
-          </article>)}
-        </div>
-      </section>
+            <Screen name="lp-records" desktop={[1948, 538]} mobile={[764, 912]}
+              alt="保存済みの会議記録。歩道の段差と工事中の歩行者動線を相談し、駅側の2区間を優先すると決定した。"
+              caption="相談内容と決定事項を案件ごとに記録。" />
+          </div>
+        </section>
 
-      <section className={styles.demo} aria-labelledby="demo-title">
-        <div><p className={styles.eyebrow}>TRY THE DEMO</p><h2 id="demo-title">まずは、気軽に操作してみる。</h2><p>アカウント登録は不要です。デモはブラウザー内で動き、入力した内容は業務データベースへ保存されません。再読み込みすると初期状態に戻ります。</p><p className={styles.demoLimit}>デモは一部機能の体験版です。統合版の案件検索・会議・チーム管理を操作する場合は、別途ログインが必要です。</p></div>
-        <Link className={styles.primaryButton} href="/demo">インメモリデモを開く<span aria-hidden="true">→</span></Link>
-      </section>
+        <section className={`${styles.container} ${styles.feature} ${styles.handoff}`} aria-labelledby="handoff-title">
+          <div className={`${styles.split} ${styles.sectionIntro}`}>
+            <h2 id="handoff-title">残った対応を選び、<br />次の会議へ。</h2>
+            <p>「寸法表を提出」のような対応事項に担当者を付け、必要なら期限も記録。前の会議が終了した後も未対応なら、次の会議で選んで引き継げます。引き継いだ後は元の会議をたどれます。</p>
+          </div>
+          <div className={styles.sequence}>
+            <Screen name="lp-carry" desktop={[1324, 406]} mobile={[764, 532]}
+              alt="前の会議からの引き継ぎ候補。「補修候補区間の寸法表を提出する」を選択できる。"
+              caption="前の会議に残った対応を選択。" />
+            <Screen name="lp-action" desktop={[1324, 442]} mobile={[764, 520]}
+              alt="引き継いだ寸法表の提出は未対応。担当者と期限、「引き継ぎ元の会議を見る」ボタンが表示される。"
+              caption="今回の会議から、引き継ぎ元と担当を確認。" />
+          </div>
+        </section>
+
+        <section className={`${styles.container} ${styles.feature} ${styles.split} ${styles.team}`} aria-labelledby="team-title">
+          <div className={styles.featureCopy}>
+            <h2 id="team-title">役割に応じて、<br />メンバーを管理する。</h2>
+            <p>同じ案件を扱うチームでも、メンバーと管理者ではできる操作が異なります。管理者は役割を変更し、既存の認証済みアカウントをチームに招待できます。</p>
+          </div>
+          <Screen name="lp-team" desktop={[1580, 560]} mobile={[764, 834]}
+            alt="チーム設定のメンバー一覧。自分が管理者で、ほかの2人は一般メンバーと分かる。"
+            caption="チーム設定ではメンバーと役割を確認できます。" />
+        </section>
+
+        <section className={`${styles.container} ${styles.background} ${styles.split}`} aria-labelledby="background-title">
+          <h2 id="background-title">開発の背景</h2>
+          <p>土木建設コンサルタントの業務経験から、案件の進捗、会議で確認したこと、その後の対応をたどりやすくしたいと考え、ポートフォリオとして開発しています。</p>
+        </section>
+
+        <section id="demo" className={styles.demo} aria-labelledby="demo-title">
+          <div className={styles.container}>
+            <h2 id="demo-title">SiteFlowを体験する</h2>
+            <div className={styles.demoOptions}>
+              <div>
+                <h3>公開デモ</h3>
+                <p>登録不要で、架空の指摘事項の登録・絞り込み・状態変更を試せます。入力はブラウザー内で扱い、再読み込みで初期状態に戻ります。</p>
+                <Link className={styles.primary} href="/demo">公開デモを試す</Link>
+              </div>
+              <div>
+                <h3>認証付きワークスペース</h3>
+                <p>既存アカウントで、案件検索、会議の進捗比較、記録・引き継ぎ、チーム管理を利用できます。操作内容は業務データベースに保存されます。</p>
+                <Link className={styles.secondary} href="/workspace">既存アカウントでログイン</Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className={`${styles.container} ${styles.footer}`}>
+        <Link className={styles.brand} href="/">SiteFlow<span aria-hidden="true">.</span></Link>
+        <p>架空データを使った学習用ポートフォリオ</p>
+      </footer>
     </div>
-
-    <footer className={styles.footer}><span>SiteFlow</span><span>架空データを使った学習用ポートフォリオ</span><Link href="/workspace">既存アカウントのログイン</Link></footer>
-  </main>;
+  );
 }
