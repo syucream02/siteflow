@@ -66,10 +66,7 @@ def validate_public_origin(origin):
     return origin
 
 
-def required_public_origin():
-    origin = os.environ.get('SITEFLOW_PUBLIC_ORIGIN', '')
-    require(origin and origin == origin.strip() and 'REQUIRES_APPROVED_' not in origin,
-            'SITEFLOW_PUBLIC_ORIGIN_REQUIRED')
+def configured_public_origin():
     directory = PUBLIC_ENV_FILE.parent
     require(not directory.is_symlink() and directory.resolve() == directory and
             directory.stat().st_uid == 0 and directory.stat().st_mode & 0o777 == 0o700,
@@ -94,9 +91,13 @@ def required_public_origin():
     prefix = 'SITEFLOW_PUBLIC_ORIGIN='
     require(len(lines) == 1 and lines[0].startswith(prefix),
             'SITEFLOW_PUBLIC_ORIGIN_FILE_INVALID')
-    configured = lines[0][len(prefix):]
-    require(configured == origin, 'SITEFLOW_PUBLIC_ORIGIN_FILE_MISMATCH')
-    return validate_public_origin(configured)
+    return validate_public_origin(lines[0][len(prefix):])
+
+
+def required_public_origin():
+    origin = validate_public_origin(os.environ.get('SITEFLOW_PUBLIC_ORIGIN', ''))
+    require(configured_public_origin() == origin, 'SITEFLOW_PUBLIC_ORIGIN_FILE_MISMATCH')
+    return origin
 
 
 def run(args, timeout=30):
@@ -123,6 +124,16 @@ def record():
     require(not p.is_symlink() and p.stat().st_uid == 0 and p.stat().st_mode & 0o777 == 0o600,
             'RECORD_MODE')
     return json.loads(p.read_text())
+
+
+def app_target(rec):
+    if 'app' not in rec:
+        return APP, 3001
+    app = rec['app']
+    name, port = app['name'], app['port']
+    require(isinstance(name, str) and re.fullmatch(r'siteflow-next-(?:v1|ssh-[a-f0-9]{12})', name) and
+            type(port) is int and port in (3101, 3102), 'INVALID_APP_TARGET')
+    return name, port
 
 
 def inspect(name):
@@ -156,12 +167,13 @@ def validate(name, rec, check_public_origin=True):
     require(c['HostConfig']['MemorySwap'] == c['HostConfig']['Memory'] and
             any(u['Name'] == 'core' and u['Hard'] == 0 for u in c['HostConfig']['Ulimits']),
             'SWAP_CORE_GUARD')
-    if name == APP:
+    app, port = app_target(rec)
+    if name == app:
         env = signature(c)['env']
         require(env['SITEFLOW_DB_NAME'] == 'siteflow_public_app' and
                 (PUBLIC is None or not check_public_origin or env['SITEFLOW_PUBLIC_ORIGIN'] == PUBLIC) and env['SITEFLOW_DB_TLS'] == 'required',
                 'APP_TARGET_MISMATCH')
-        require(c['HostConfig']['PortBindings'] == {'3000/tcp': [{'HostIp': '127.0.0.1', 'HostPort': '3001'}]},
+        require(c['HostConfig']['PortBindings'] == {'3000/tcp': [{'HostIp': '127.0.0.1', 'HostPort': str(port)}]},
                 'APP_PORT_MISMATCH')
         for filename in ('db-password', 'auth-secret'):
             path = BASE / 'secrets/candidate' / filename
@@ -183,11 +195,11 @@ def validate(name, rec, check_public_origin=True):
     return c
 
 
-def ready():
+def ready(port=3001):
     origin = validate_public_origin(PUBLIC)
     host = urllib.parse.urlsplit(origin).hostname
     require(host is not None, 'PUBLIC_ORIGIN_HOST_REQUIRED')
-    req = urllib.request.Request('http://127.0.0.1:3001/api/ready',
+    req = urllib.request.Request(f'http://127.0.0.1:{port}/api/ready',
                                  headers={'Host': host, 'X-Forwarded-Proto': 'https'})
     with urllib.request.urlopen(req, timeout=5) as r:
         require(r.status == 200 and json.loads(r.read(4096)).get('ok') is True, 'APP_NOT_READY')
@@ -195,7 +207,8 @@ def ready():
 
 def start(name, rec):
     c = validate(name, rec)
-    if name == APP:
+    app, port = app_target(rec)
+    if name == app:
         db = validate(DB, rec)
         require(db['State']['Running'] and db['State']['Health']['Status'] == 'healthy', 'MYSQL_NOT_HEALTHY')
     if not c['State']['Running']:
@@ -205,8 +218,8 @@ def start(name, rec):
         try:
             c = validate(name, rec)
             require(c['State']['Running'], 'CONTAINER_NOT_RUNNING')
-            if name == APP:
-                ready()
+            if name == app:
+                ready(port)
             else:
                 require(c['State']['Health']['Status'] == 'healthy', 'MYSQL_NOT_HEALTHY')
             return
@@ -217,7 +230,8 @@ def start(name, rec):
 
 def log_status(rec):
     status = {'utc': datetime.datetime.now(datetime.timezone.utc).isoformat()}
-    for name in (APP, DB):
+    app, port = app_target(rec)
+    for name in (app, DB):
         try:
             c = validate(name, rec)
             status[name] = {'running': c['State']['Running'], 'oom': c['State']['OOMKilled'],
@@ -225,7 +239,7 @@ def log_status(rec):
         except Exception:
             status[name] = {'check': 'failed'}
     try:
-        ready()
+        ready(port)
         status['ready'] = True
     except Exception:
         status['ready'] = False
@@ -256,19 +270,20 @@ def main():
     if mode in ('check', 'monitor', 'start-app'):
         PUBLIC = required_public_origin()
     rec = record()
+    app, port = app_target(rec)
     if mode == 'monitor':
         log_status(rec)
     elif mode == 'check':
-        for name in (APP, DB):
+        for name in (app, DB):
             c = validate(name, rec)
             require(c['State']['Running'], 'CONTAINER_NOT_RUNNING')
-        ready()
+        ready(port)
     elif mode == 'stop-app':
-        c = validate(APP, rec, check_public_origin=False)
+        c = validate(app, rec, check_public_origin=False)
         if c['State']['Running']:
             run(['docker', 'stop', '--time', '30', c['Id']], timeout=40)
     else:
-        start(APP if mode == 'start-app' else DB, rec)
+        start(app if mode == 'start-app' else DB, rec)
     print('MANUAL_PUBLIC_' + mode.upper().replace('-', '_') + '_OK')
 
 
