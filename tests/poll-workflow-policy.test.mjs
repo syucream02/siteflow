@@ -12,6 +12,7 @@ test('SSH配信は同一リポジトリのmain CI成功で起動し、承認後�
   assert.match(workflow, /  workflow_run:\n    workflows: \[Docker Build and Smoke Test\]\n    branches: \[main\]\n    types: \[completed\]/);
   assert.match(workflow, /head_repository\.full_name == github\.repository/);
   assert.match(workflow, /path == '\.github\/workflows\/ci\.yml'/);
+  assert.match(workflow, /startsWith\(github\.event\.workflow_run\.path, '\.github\/workflows\/ci\.yml@'\)/);
   assert.match(workflow, /event == 'push' &&\n      github\.event\.workflow_run\.conclusion == 'success'/);
   assert.match(workflow, /ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/);
   assert.match(workflow, /needs: image[\s\S]*environment: production[\s\S]*group: siteflow-ssh-production\n      cancel-in-progress: false/);
