@@ -33,7 +33,7 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">v1.0を公開したまま、v1.1の自動配信に向けた実機設定とSSH接続を確認。初回配信は別途承認後に行う。</p>
+  <p class="small muted" style="margin-top:12px">SiteFlow v1.1を承認付きの自動配信で本番公開。公開LP、ログイン後の業務画面、HTTPSと監視を確認した。</p>
   <p class="small muted">2026年12月12日は、SiteFlow v1.1のLPを別作業ツリーで更新。案件の進捗比較から会議後の引き継ぎまでを、架空の同一案件で紹介する。v1.1はローカル確認段階。</p>
   <p class="small muted">2026年12月13日は、同じ別作業ツリーでワークスペースの共通レイアウトと案件一覧・検索を更新。スマートフォンでは通常一覧の先頭案件が初期表示に収まった。</p>
   <p class="small muted">同日の第2段階では、案内アイコンを揃え、案件詳細と進捗更新を整理した。案件の現在値、未保存の入力、競合時に取得した最新値を画面で読み分けられる。</p>
@@ -4059,6 +4059,20 @@
     }
   ],
   "journal": [
+    {
+      "date": "2026-12-13",
+      "title": "SiteFlow v1.1を承認付きCI/CDで本番公開",
+      "changes": [
+        "mainのCI成功を受けて配信が自動で始まり、production承認後にNginxの公開先がv1.1へ切り替わった。",
+        "SSHホスト変数に残ったCRLFを除去し、配信を再試行した。",
+        "公開画面と監視を確認し、次回のリリース手順とv1.0の切り戻しに使う記録を整理した。"
+      ],
+      "why": "CIで確かめたイメージをdigestで固定しておくと、承認した版が本番で稼働していることを照合できる。",
+      "proof": "GitHub Actionsの成功、稼働イメージのdigest、公開HTTPS、ログイン後の案件一覧・会議・チーム設定、MySQLとsystemdの監視を確認した。",
+      "limit": "v1.0のコンテナと管理記録を照合した。実際の本番切り戻しとEC2再起動は未実施。",
+      "topic": "public-proxy",
+      "files": ["docs/AWS_DEPLOY_RUNBOOK.md", "docs/VERIFICATION.md", ".github/workflows/siteflow-ssh-release.yml"]
+    },
     {
       "date": "2026-12-13",
       "title": "SSH配信先を準備し、main CI成功から自動で承認へ進める",
