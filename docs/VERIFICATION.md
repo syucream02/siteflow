@@ -1,3 +1,13 @@
+<a id="siteflow-v11-production-verification"></a>
+
+## 2026-12-13 SiteFlow v1.1の初回自動配信
+
+- mainのコミット 48886fab068cd9458882ac07fb6a8ea84937c816 でCIとGHCR公開が成功し、SSH配信が自動起動した。[mainのCI](https://github.com/syucream02/siteflow/actions/runs/49067052685)
+- 初回のdeployは SITEFLOW_SSH_HOST の末尾にあったCRLFで、SSH接続前に停止した。変数の末尾2文字だけを除去し、再承認後に配信が成功した。承認済みのイメージdigest sha256:c5a7b6a8c39392beddfde4cb37bb1bb8290a6ccc3c808962677ee9af79bd8acc を稼働コンテナと照合した。[配信ラン](https://github.com/syucream02/siteflow/actions/runs/49067286249)
+- 公開HTTPSの /api/ready は200、ok:true、上流3102だった。LPの見出しとPC・モバイル向け会議画像を外部から確認した。本番の認証済みブラウザーで案件一覧の検索・進捗表示、進捗会議の画面、チーム設定の基本設定・メンバー・招待が表示された。
+- MySQLは同じ管理記録のコンテナでhealthy。systemdの起動サービスと監視タイマーはactiveで、切替後の監視記録にv1.1稼働・readiness成功・MySQL healthyが記録された。
+- v1.0の停止済みコンテナとイメージ、保護された release.previous.json、空いている3101を確認した。新旧の記録でDBとschema hashは一致した。本番での切り戻し、EC2再起動、業務データの書き込み試験は未実施。[リリースと復旧の手順](AWS_DEPLOY_RUNBOOK.md#sshによるアプリ配信)
+
 ## 2026-12-13 SSH配信の初期設定と自動起動
 
 - EC2のTailscale参加、独立したCIタグ付き端末からのSSHホスト鍵と配信用鍵の照合、固定コマンドによる無効な要求の拒否、TCP 443の遮断を確認した。
