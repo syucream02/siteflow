@@ -1,0 +1,36 @@
+.menu { position: relative; min-width: 0; }
+.menu .trigger { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; }
+.options {
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 4px);
+  right: 0;
+  width: min(288px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 7px;
+  color: var(--workspace-ink);
+  background: white;
+  box-shadow: 0 4px 14px rgb(25 56 42 / 7%);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.options > div { display: grid; gap: 3px; padding: 10px 12px 14px; margin-bottom: 5px; border-bottom: 1px solid var(--workspace-line); }
+.options strong { font-size: 15px; }
+.options span { color: var(--workspace-muted); }
+.menu .options button { display: block; width: 100%; text-align: left; min-height: 42px; }
+.profile, .security { display: grid; gap: 14px; min-width: 0; }
+.profile { grid-template-columns: auto minmax(0, 340px) auto; justify-content: start; align-items: end; }
+.profile > span { width: 44px; height: 44px; font-size: 16px; }
+.profile > div, .security > div { margin: 0; min-width: 0; gap: 6px; }
+.security { max-width: 440px; }
+.security button { justify-self: start; }
+.profile input, .security input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 11px; border: 1px solid #aebeb4; border-radius: 5px; background: #fff; font-size: 16px; }
+.profile button, .security button { min-height: 44px; }
+.email { display: grid; gap: 4px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .profile { grid-template-columns: auto minmax(0, 1fr); }
+  .profile button { grid-column: 2; justify-self: start; }
+}
+
+.title p { margin-top: 10px; }

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { ApiError, message, request, statusLabels, type Page, type Resource } from './workspace-api';
+import { useWorkspaceData } from './workspace-data';
+import { ApiError, message, statusLabels, type Page, type Resource } from './workspace-api';
 import styles from './connected-workspace.module.css';
 import { ProjectEditor, type EditMode } from './project-editor';
 
@@ -31,6 +32,7 @@ function Timestamp({ value }: { value: string }) { return <time dateTime={value}
 
 // 同じ取得状態と中止処理を、基本情報と関連一覧で再利用する。
 function useRead<T>(path: string, signedOut: () => void) {
+  const { request } = useWorkspaceData();
   const [resource, setResource] = useState<Resource<T>>({ phase: 'loading' });
   const [reload, setReload] = useState(0);
   const onSignedOut = useRef(signedOut);
@@ -45,7 +47,7 @@ function useRead<T>(path: string, signedOut: () => void) {
         else setResource({ phase: 'error', message: message(error), status: error instanceof ApiError ? error.status : undefined });
       });
     return () => controller.abort();
-  }, [path, reload]);
+  }, [request, path, reload]);
   const retry = () => { setResource({ phase: 'loading' }); setReload(value => value + 1); };
   return { resource, retry };
 }
@@ -57,6 +59,7 @@ function ReadError({ resource, retry }: { resource: Extract<Resource<unknown>, {
 }
 
 export function ProjectDetail({ teamId, projectId, signedOut, close, savingChanged, changed, archived, moved, locationChanged }: { teamId: string; projectId: string; signedOut: () => void; close: () => void; savingChanged: (busy: boolean) => void; changed: () => void; archived: boolean; locationChanged: (label: string | null) => void; moved: (action: 'archive' | 'restore') => void }) {
+  const { demo } = useWorkspaceData();
   const path = `teams/${teamId}/${archived ? 'archived-projects' : 'projects'}/${projectId}`;
   const { resource, retry } = useRead<{ project: Project }>(path, signedOut);
   const [related, setRelated] = useState<Related | null>(null);
@@ -108,8 +111,8 @@ export function ProjectDetail({ teamId, projectId, signedOut, close, savingChang
           </dl>
           {!archived && <div className={styles.detailActions} role="group" aria-label="案件の編集">
             <button type="button" onClick={() => setEditing('basic')}>基本情報を編集</button>
-            <button type="button" onClick={() => setEditing('assignees')}>担当者を変更</button>
-            <button type="button" onClick={() => setEditing('status')}>{project.status === 'DONE' ? '案件を再開' : '状態を変更'}</button>
+            {!demo && <button type="button" onClick={() => setEditing('assignees')}>担当者を変更</button>}
+            {!demo && <button type="button" onClick={() => setEditing('status')}>{project.status === 'DONE' ? '案件を再開' : '状態を変更'}</button>}
           </div>}
         </section>
         <div className={styles.detailNotes}>
@@ -124,18 +127,19 @@ export function ProjectDetail({ teamId, projectId, signedOut, close, savingChang
         ))}</div>
         {related && <RelatedList key={related} path={`${path}/${related}`} kind={related} signedOut={signedOut} />}
       </section>
-      <div className={styles.detailManagement}>
+      {!demo && <div className={styles.detailManagement}>
         {project.canArchive && <section aria-labelledby="project-management-title">
           <h3 id="project-management-title">管理操作</h3>
           <button type="button" onClick={() => setEditing(archived ? 'restore' : 'archive')}>{archived ? '復元する' : 'アーカイブする'}</button>
         </section>}
         <p className={styles.help}>通常の編集は現在の管理者・主担当・副担当が行えます。アーカイブ・復元は管理者または主担当のみ行えます。</p>
-      </div>
+      </div>}
     </>}
   </section>;
 }
 
 function RelatedList({ path, kind, signedOut }: { path: string; kind: Related; signedOut: () => void }) {
+  const { request } = useWorkspaceData();
   const { resource, retry } = useRead<Page<Support | ProgressHistory | AssignmentHistory>>(path, signedOut);
   const [extra, setExtra] = useState<(Support | ProgressHistory | AssignmentHistory)[]>([]);
   const [page, setPage] = useState<Page<unknown>['page'] | null>(null);

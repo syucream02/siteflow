@@ -46,7 +46,7 @@ export default function Home() {
           <Link className={styles.brand} href="/">SiteFlow<span aria-hidden="true">.</span></Link>
           <nav aria-label="メインナビゲーション" className={styles.nav}>
             <a href="#features">機能</a>
-            <a href="#demo">デモ</a>
+            <Link href="/demo">公開デモ</Link>
             <Link href="/workspace">ログイン</Link>
           </nav>
         </div>
@@ -57,10 +57,10 @@ export default function Home() {
           <h1 id="hero-title">案件の進捗を、<br className={styles.heroBreak} />会議と次の行動につなぐ。</h1>
           <p className={styles.lead}>担当者や進捗状況を共有し、前回の会議からの変化を確認。決定事項や未対応の業務を、次の行動につなげる業務管理ツール。</p>
           <div className={styles.actions}>
-            <a className={styles.primary} href="#features">機能を見る <span aria-hidden="true">↓</span></a>
-            <Link className={styles.secondary} href="/demo">公開デモを試す</Link>
+            <Link className={styles.primary} href="/demo">公開デモを試す</Link>
+            <a className={styles.secondary} href="#features">機能を見る <span aria-hidden="true">↓</span></a>
           </div>
-          <p className={styles.hint}>公開デモは登録不要の指摘管理体験です。会議や引き継ぎは認証付きワークスペースで利用できます。</p>
+          <p className={styles.hint}>登録不要の公開デモで、案件管理から進捗会議、会議記録、引き継ぎまでの流れを体験できます。</p>
 
           <div className={styles.heroProduct}>
             <p className={styles.productHeader}>進捗会議</p>
@@ -135,12 +135,12 @@ export default function Home() {
             <div className={styles.demoOptions}>
               <div>
                 <h3>公開デモ</h3>
-                <p>登録不要で、架空の指摘事項の登録・絞り込み・状態変更を試せます。入力はブラウザー内で扱い、再読み込みで初期状態に戻ります。</p>
+                <p>架空の案件で、検索や進捗更新、前回会議との比較、会議記録の保存、対応事項の引き継ぎを試せます。変更はブラウザー内だけに反映され、再読み込みで初期状態に戻ります。</p>
                 <Link className={styles.primary} href="/demo">公開デモを試す</Link>
               </div>
               <div>
                 <h3>認証付きワークスペース</h3>
-                <p>既存アカウントで、案件検索、会議の進捗比較、記録・引き継ぎ、チーム管理を利用できます。操作内容は業務データベースに保存されます。</p>
+                <p>ログインして、チームの案件や会議記録を継続的に管理できます。メンバーとの情報共有、権限管理、個人アカウント設定にも対応しています。</p>
                 <Link className={styles.secondary} href="/workspace">既存アカウントでログイン</Link>
               </div>
             </div>

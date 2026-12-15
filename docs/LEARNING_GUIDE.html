@@ -33,14 +33,19 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">v1.0を公開したまま、v1.1の自動配信に向けた実機設定とSSH接続を確認。初回配信は別途承認後に行う。</p>
-  <p class="small muted">2026年12月12日は、SiteFlow v1.1のLPを別作業ツリーで更新。案件の進捗比較から会議後の引き継ぎまでを、架空の同一案件で紹介する。v1.1はローカル確認段階。</p>
+  <p class="small muted" style="margin-top:12px">SiteFlow v1.1を承認付きの自動配信で本番公開。公開LP、ログイン後の業務画面、HTTPSと監視を確認した。</p>
+  <p class="small muted">2026年12月12日は、SiteFlow v1.1のLPを別作業ツリーで更新。案件の進捗比較から会議後の引き継ぎまでを、架空の同一案件で紹介する。この時点ではv1.1はローカル確認段階だった。</p>
   <p class="small muted">2026年12月13日は、同じ別作業ツリーでワークスペースの共通レイアウトと案件一覧・検索を更新。スマートフォンでは通常一覧の先頭案件が初期表示に収まった。</p>
   <p class="small muted">同日の第2段階では、案内アイコンを揃え、案件詳細と進捗更新を整理した。案件の現在値、未保存の入力、競合時に取得した最新値を画面で読み分けられる。</p>
   <p class="small muted">第3段階では、会議の進捗比較から案件の確認、相談・決定事項の記録、対応事項の引き継ぎまでの画面を整理した。架空の「歩道補修の現地確認」でPC・スマートフォン幅の操作を確認した。</p>
   <p class="small muted">第4段階では、基本設定・メンバー・招待を見出しで整理し、退出を独立した区画に置いた。進捗更新の表示と、会議全体の確認状況・引き継ぎの選択表示も仕上げた。</p>
   <p class="small muted">第5・6段階では、改善後の業務画面をPC・スマートフォン別に撮影し、LPの既存6枠に反映した。実装とローカルでの表示確認が完了した。</p>
   <p class="small muted">第7段階では、ローカル専用MySQLと実認証で、案件・会議・チームの保存と権限を確認した。架空の検証データを回収し、既存データと照合した。</p>
+  <details><summary>v1.1を承認付きで公開したとき、どこで何を確認した？</summary>
+    <p>GitHub ActionsでDockerイメージをビルドしてテストし、GHCRに保存しました。配信の概要でmainのコミットとイメージの識別値（digest）を照合してから、productionを承認しました。</p>
+    <p>Tailscaleは配信ジョブからAWSのEC2へ接続するための経路です。SSHで配信処理を実行し、候補のコンテナが応答できることを確認してから、Nginxの転送先を切り替えました。最後に公開HTTPSの <code>/api/ready</code> と稼働中のdigestを確認しました。</p>
+    <p>旧コンテナと管理記録は切り戻しに備えて保持しました。ここまでがv1.1の実績です。v1.2は公開前の検証段階です。</p>
+  </details>
   <details><summary>進捗更新の現在値と入力値を読み分ける</summary>
     <p>サーバーから取得した進捗 → 画面で入力 → 競合時は最新値と比較 → 保存を再実行</p>
     <p><strong>30秒の説明例</strong>　案件の現在値と入力欄を分けて表示しました。保存が競合したら入力を保持し、最新値と比較した後にもう一度保存を選べます。</p>
@@ -77,6 +82,63 @@
     <div class="self"><span>自分で説明できたテーマ</span><strong id="progress-text">0 / 10</strong><p class="muted small">自己チェック。<br>開発の完成率とは別です。</p><p class="storage" id="storage-note">チェックだけを、このブラウザー内に保存します。</p></div>
   </aside>
   <main class="main"><aside role="note" style="padding:12px 16px;border:1px solid var(--line);border-radius:10px;margin-bottom:20px">公開資料ではAWS識別子・個人PCパスを匿名化しています。自動デプロイは未導入です。新CD/OIDCのテーマはローカルの学習履歴で、一部の参照ソースはGitHub未反映です。</aside>
+    <details class="glossary" id="lp-integration">
+      <summary>v1.2　同じ「保存」ボタンで、デモとログイン後の違いをどう確かめる？</summary>
+      <div style="padding:16px;display:grid;gap:14px;overflow-wrap:anywhere">
+        <p><code>app/page.tsx</code> の「公開デモを試す」をたどり、<code>app/demo/page.tsx</code> を開きます。「歩道」で検索し、会議で前回40％と今回60％を比べます。差は60−40で、20ポイントです。</p>
+        <p><code>workspace-data.tsx</code> のContextから、共通の案件画面がどの関数を受け取るかを追います。デモで「保存」すると、そのタブのメモリが変わります。開発者ツールのネットワーク欄で /api/ に絞り、操作しても通信がなく、再読み込みで初期値に戻ることを確認します。</p>
+        <p>ログイン後は業務APIを経由します。検証用の案件で進捗を変え、MySQLの値と再読み込み後の画面を照合しました。画面の数字だけでは、次の会議で取り出せるか判断できないからです。</p>
+        <p>個人設定でも更新と確認は別の通信です。更新が成功しても、その後のログイン状態の取得が失敗することがあります。再送すると二重操作になるため、更新完了と再読み込みの案内を表示します。</p>
+        <p><strong>面接での説明例</strong>　同じUIを使いながら、保存先の違いを通信と再読み込みの両方で検証しました。デモは実APIへの通信が0件で、ログイン後は保存内容を検証用DBから読み戻しました。</p>
+      </div>
+    </details>
+    <details class="glossary" id="account-settings">
+      <summary>v1.2 個人設定 ｜ 誰の名前を変更する？ パスワード変更後も使える端末は？</summary>
+      <div style="padding:16px;display:grid;gap:14px;overflow-wrap:anywhere">
+        <h3>1. 「本人」と「許可された操作」を分ける</h3>
+        <p>ログインしているのが森川さんだと確かめるのが<strong>認証</strong>です。森川さんが自分の表示名を変更できると判断するのが<strong>認可</strong>です。管理者がチームのメンバーを管理できる権限は、他人の個人設定には及びません。チームに所属していなくても、自分の設定は変えられます。</p>
+        <p>ブラウザーから送る内容は利用者が変更できます。画面で他人の名前を編集できなくしても、それだけで本人限定にはなりません。このため、サーバーは更新対象のIDを受け取らず、Better Authが確認したセッションから本人を特定します。</p>
+        <h3>2. 名前を変更する処理を追う</h3>
+        <ol>
+          <li><code>account-menu.tsx</code> の「アカウント設定」から <code>connected-workspace.tsx</code> の個人設定へ移動します。チーム設定とは別の画面です。</li>
+          <li><code>account-settings.tsx</code> で入力を確認し、<code>auth/update-user</code> に <code>name</code> だけを送ります。メールアドレスは表示専用です。</li>
+          <li><code>examples/mysql/web-api-handler.ts</code> は許可された経路・メソッドと送信元を確認します。<code>integrated-handler.ts</code> は本文の形式とサイズを調べ、<code>account-input.ts</code> で余分な項目や不正な名前を拒否します。</li>
+          <li>Better Authが本人の名前を更新します。画面は再取得したセッションの表示名でヘッダーとアバターを更新します。</li>
+        </ol>
+        <h3>3. パスワードを安全に変更する</h3>
+        <p>ハッシュ化とは、入力から元の値を復元しにくい照合用の値を計算することです。Better Authはランダムな値（ソルト）を使うので、同じパスワードでも保存される値は通常異なります。入力した現在のパスワードが正しいかどうかの検証と、新しい値のハッシュ化・保存はBetter Authの <code>changePassword</code> が担当します。</p>
+        <p>新しいパスワードを2回入力するのは打ち間違いを防ぐためです。確認欄はサーバーへ送りません。8〜128文字の長さと新旧の入力が異なることを画面とサーバーの両方で確認し、空白を勝手に削りません。通信が途切れると変更だけが済んでいる可能性があるため、自動再送もしません。</p>
+        <h3>4. セッションとCookieの関係</h3>
+        <p>セッションはログイン状態をサーバーが管理するための記録です。ブラウザーは次のリクエストにCookieを添えます。サーバーはそのCookieを手掛かりに有効なセッションを探します。Cookieはログインに使える大切な情報なので、画面のJavaScriptから読めないようにする <code>HttpOnly</code> などの設定を維持します。</p>
+        <p>例えば、以前の端末を紛失したとします。パスワードを変更しても、その端末で有効なセッションが残ると利用を続けられる場合があります。そこでサーバーは <code>revokeOtherSessions: true</code> を指定します。導入版は古いセッションを失効させ、操作中のブラウザーに新しいセッションを発行します。Cookieを共有する同じブラウザーのタブでは、新しいCookieも共有されます。</p>
+        <p><code>integrated-api.ts</code> で <code>Set-Cookie</code> を引き継ぎ、成功時に画面へ渡すJSONを <code>{"ok":true}</code> に絞ります。ログやレスポンス本文に認証情報を残しません。</p>
+        <h3>5. 現在の担当者と履歴はなぜ違う？</h3>
+        <p>森川さんが改姓してもユーザーIDとチーム参加者IDは同じです。現在の担当者はこれらのIDをたどって新しい名前を表示します。すでに記録した操作には当時の名前の写し（スナップショット）があります。<code>changedByNameSnapshot</code> などを一括更新しないので、過去の会議や進捗履歴は記録当時のままです。</p>
+        <p><strong>レビューで学んだこと</strong>　読み取り専用のサブエージェント1体が、本人だけが変更できるか、Cookieやセッションを安全に扱っているかを確認しました。更新が成功しても、直後のセッション取得だけが失敗する場合があります。表示名の保存後にこの状況を再現し、更新を再送せず、再読み込みを案内することを確認しました。</p>
+        <p><strong>練習</strong>　<code>tests/account-settings-db.test.mjs</code> の <code>before</code> と <code>history()</code> を探し、改名前後で比較した5種類の記録を挙げてみましょう。次に、古いCookieと新しいCookieで結果が違う理由を説明してみてください。</p>
+        <p><strong>面接での説明例</strong>　「個人設定をチーム権限から切り離し、更新対象は認証済みセッションから決めています。パスワード変更時はBetter Authで既存セッションを無効にし、操作中のブラウザーで使うCookieを更新します。ローカルの実DBで、別セッションが使えなくなることと、改名後も過去の業務履歴が残ることを検証しました。」</p>
+      </div>
+    </details>
+    <details class="glossary" id="demo-context">
+      <summary>v1.2 実装を読む練習 ｜ 同じ画面で保存先を変える仕組み</summary>
+      <div style="padding:16px;display:grid;gap:14px;overflow-wrap:anywhere">
+        <h3>1. 「歩道補修の現地確認」を開く</h3>
+        <p><code>app/demo/page.tsx</code> が <code>DemoWorkspace</code> を表示します。ここで <code>demo-data.ts</code> の架空案件を使う関数を作り、Reactの <code>useState</code> で保持します。入力のたびに画面が再描画されても、同じ関数が前に更新した案件を覚えています。</p>
+        <h3>2. React Contextで関数を渡す</h3>
+        <p>Contextには、上位の部品が値を提供し、下位の部品が一番近い提供元から読む仕組みがあります。<code>workspace-data.tsx</code> の <code>useWorkspaceData()</code> から受け取る <code>request</code> が、案件の読み書きを担当します。間にあるサイドバーやレイアウトは保存先を知る必要がありません。</p>
+        <ul>
+          <li>認証付き画面では <code>connected-workspace.tsx</code> がセッションを確認し、<code>workspace-api.ts</code> の関数を提供します。サーバーで認証と権限を確認し、MySQLに保存します。</li>
+          <li>デモでは <code>demo-workspace.tsx</code> が <code>demo-api.ts</code> の関数を提供します。この関数が作られたときの変数を保持する仕組みをクロージャと呼びます。タブごとに別の案件配列を持てる理由です。</li>
+        </ul>
+        <h3>3. 進捗を60％から75％にする</h3>
+        <p><code>project-editor.tsx</code> は入力を検証して進捗の更新を依頼します。デモの <code>updateProgress</code> は変更前後の値を履歴に残します。会議を開くと <code>readMeeting</code> が前回の確認値40％と現在値75％を取り出し、共通の <code>compareMeetingProgress</code> が差を計算します。前回の記録をそのまま残すので、差は＋35ポイントです。</p>
+        <h3>4. 接続先の間違いを防ぐ</h3>
+        <p>Contextの初期値は <code>null</code> です。提供元がない場合はその場でエラーになります。デモが知らない操作も拒否します。ボタンを隠すだけでは通信を防げないため、この二つをコードで保証します。初期化すると古いデータを持つ画面ごと破棄されます。</p>
+        <h3>5. 面接で説明するポイント</h3>
+        <p>「画面を二つ保守すると、検索条件や表示がずれるため、UIと計算処理を共通にしました。保存先だけを切り替え、認証済みのブラウザーでもデモからAPI通信が出ていないことを確認しました」と説明できます。新しい操作を追加したときは、デモ側の対応とテストも必要です。</p>
+        <p><strong>練習</strong>　別タブでも同じ案件を開き、片方だけ進捗を更新してみてください。次に再読み込みして、どの変数が作り直されるかをコードで探しましょう。</p>
+      </div>
+    </details>
     <article id="lesson" class="lesson" aria-labelledby="lesson-title"></article>
     <div class="pager"><button id="previous-button" type="button">← 前のテーマ</button><button id="next-button" type="button" class="primary">次のテーマ →</button></div>
     <section class="history" aria-labelledby="history-title"><div class="section-head"><h3 id="history-title">何を作ってきた？</h3><span class="small muted">気になる履歴だけ開く</span></div><div id="recent-history"></div><details class="archive"><summary id="archive-label">過去の開発も見る</summary><div id="archive-history"></div></details></section>
@@ -89,7 +151,7 @@
 <!-- 更新する場所：headerの現在地と、このJSONのupdated・topics・journal。履歴とテーマIDを保ち、秘密情報は書かない。 -->
 <script id="learning-data" type="application/json">
 {
-  "updated": "2026-12-13",
+  "updated": "2026-12-15",
   "topics": [
     {
       "status": "ローカル実装・自動検証済み、本番未反映",
@@ -513,7 +575,7 @@
         "components/ui/"
       ],
       "deepDive": {
-        "intro": "最初はDBに保存しない「/」の指摘管理デモで、データが画面になる仕組みを読む。新しい案件ワークスペースは別の画面。ここで示すstate更新がMySQLへ保存されるわけではない。",
+        "intro": "ここでは初期版の指摘管理を教材として、データが画面になる仕組みを読む。現在の / は紹介ページで、公開デモは /demo にある。ここで示すstate更新がMySQLへ保存されるわけではない。",
         "goal": "「どの値を覚え、どの関数で変え、どの部品へ渡すか」をコードからたどれる。",
         "vocabulary": [
           0,
@@ -2622,7 +2684,7 @@
       "diagram": "workspace-login",
       "one": "画面とAPIをつなぎ、Cookieでログイン状態を確かめる。",
       "points": [
-        "新しい /workspace はDB接続版。従来の / はメモリ上の指摘管理デモ。",
+        "/ は紹介ページ。/demo はタブ内の架空データを使い、/workspace は認証後にDBへ接続する。",
         "Next.jsが同じサイトの通信をローカルAPIへ中継する。新しいライブラリは追加していない。",
         "本人を確認するCookieはHttpOnly。パスワードやセッションの秘密値をlocalStorageへ保存しない。"
       ],
@@ -4028,37 +4090,82 @@
     },
     {
       "id": "portfolio-landing-demo-v1",
-      "title": "紹介ページと、範囲を明示したデモ導線",
+      "title": "同じ案件画面を公開デモと認証付きで使う",
       "diagram": "portfolio-landing-demo-v1",
-      "status": "ローカル実装・検証済み。現在の公開状態は未確認",
-      "one": "紹介ページ・メモリデモ・DB接続版は、入口と保存先が違う。",
+      "status": "v1.2 第2段階・ローカル検証済み",
+      "one": "React Contextを使うと、画面の上位で選んだ値や関数を、配下の部品から直接受け取れます。",
       "points": [
-        "app/page.tsxはServer Componentの紹介ページ。認証やDBを呼ばず、metadataでページ名と説明を指定する。",
-        "app/demo/page.tsxは既存Workspaceを再利用する。デモの操作状態はブラウザー内にあり、再読み込みで初期値へ戻る。業務DBや認証APIへ接続しない。",
-        "app/workspace/page.tsxは既存の認証・統合版を保つ。既存アカウントが必要で、新規登録は無効のまま。画面例は架空データのローカル検証画像。"
+        "案件一覧の検索欄も進捗会議の比較表示も、デモと認証付きで同じ部品を使います。片方だけ古い表示になるのを防ぐためです。",
+        "Providerは、配下で使える値を指定するReactの仕組みです。SiteFlowでは、データを読み書きする関数requestとデモかどうかを渡します。途中の部品が使わない関数を何段も受け渡す手間が省けます。",
+        "公開デモの入口ではcreateDemoRequest()を画面ごとに作ります。認証付きの入口ではログインを確認し、既存の実APIを呼ぶ関数を渡します。"
       ],
-      "why": "初めての人に目的と体験範囲を伝えつつ、簡単なメモリデモを統合版と誤認させず、業務データから分離するため。",
-      "question": "デモで入力した内容はMySQLに残る？",
-      "answer": "残らない。/demoは画面内のstateだけを更新し、再読み込みで初期状態になる。/workspaceは既存アカウントでログインする別の統合版。",
-      "pitch": "トップページはサービスの目的を紹介し、デモでは一部の操作をアカウントなしで試せます。デモの入力は保存されず、統合版の案件・会議・チーム機能とは別です。スマートフォンでも読める配置と、見出し・代替テキスト・キーボードフォーカスを用意しました。",
-      "exercise": "app/page.tsx、app/demo/page.tsx、app/workspace/page.tsxを読む。練習：画像のaltが必要な理由と、/demoを再読み込みした時のデータの動きを説明する。",
+      "why": "通信先を画面ごとに選ぶと、分岐を一つ忘れただけでデモから実APIを呼ぶ恐れがあります。入口で選び、設定漏れや未対応の操作はエラーで止めます。",
+      "question": "前回40％、今回60％の案件をデモで75％に更新すると、会議画面と別タブには何が表示されますか？",
+      "answer": "同じタブの会議では75−40で＋35ポイント。別タブは独立した初期値なので＋20ポイントです。再読み込みすると元のタブも＋20ポイントに戻ります。",
+      "pitch": "登録前でもサービスの流れを試せるよう、案件と会議の画面を共通化しました。React Contextで読み書きする関数を選び、デモでは架空データだけを更新します。認証済みブラウザーでもデモのAPI通信が0件になることを確認しました。",
+      "exercise": "project-editor.tsxで進捗の送信先を探し、demo-api.tsのupdateProgressからdomain.tsのcompareMeetingProgressまで追ってみましょう。前回の確認値を上書きすると何が困るでしょうか。",
       "files": [
-        "app/page.tsx",
-        "app/page.module.css",
         "app/demo/page.tsx",
-        "app/workspace/page.tsx",
-        "components/siteflow/workspace.tsx",
-        "docs/PUBLIC_DEMO_PLAN.md"
+        "components/siteflow/demo-workspace.tsx",
+        "components/siteflow/workspace-data.tsx",
+        "components/siteflow/connected-workspace.tsx",
+        "lib/siteflow/demo-data.ts",
+        "lib/siteflow/demo-api.ts",
+        "tests/demo-api.test.mjs"
       ],
-      "proof": "ローカルの型検査・対象ESLint・Next.js build・ChromeのPC/スマートフォン確認を実施。現在の公開サイトへの接続確認はしていない。詳細はdocs/VERIFICATION.md。",
-      "pending": "公開サイトの稼働状態、すべてのブラウザー/読み上げ、利用者別の編集可能デモは未確認・未実装。利用者別デモは発行制限・分離・期限・回収を設計してから別段階で扱う。",
+      "proof": "Chromeで検索・進捗・記録・引き継ぎ・初期化・別タブを確認。ローカルMySQLとBetter Authでもログイン、案件、会議一覧、ログアウトを確認。詳しくはdocs/VERIFICATION.md。",
+      "pending": "本番公開前。LPの説明文更新は後の段階で扱います。実機スマートフォンと他ブラウザーは未検証です。",
       "code": {
-        "file": "app/demo/page.tsx（構成の要点）",
-        "text": "export default function DemoPage() {\n  return <Workspace />;\n}"
+        "file": "components/siteflow/demo-workspace.tsx（抜粋）",
+        "text": "const [source] = useState(() => ({ demo: true, request: createDemoRequest() }));"
       }
     }
   ],
   "journal": [
+    {
+      "date": "2026-12-15",
+      "title": "v1.2 公開デモを入口にして、保存先の違いを確かめる",
+      "changes": ["トップの主ボタンを公開デモに変更。", "会議記録と引き継ぎを試せる範囲、再読み込み時の動作、個人設定の利用条件を案内した。"],
+      "why": "初めて訪れる人が登録せずに案件管理から会議まで進めるようにするため。",
+      "proof": "デモのAPI通信0件、認証後の進捗40％と60％のDB保存、会議の差分と引き継ぎを確認した。",
+      "limit": "ローカルChromeでの検証。既存ブラウザー試験の未完了項目はVERIFICATION.mdを参照。",
+      "topic": "portfolio-landing-demo-v1",
+      "files": ["app/page.tsx", "app/demo/page.tsx", "components/siteflow/workspace-data.tsx", "docs/VERIFICATION.md"]
+    },
+    {
+      "date": "2026-12-14",
+      "title": "v1.2 個人設定とチーム設定を分け、本人の更新と履歴を検証",
+      "changes": ["統合モードで表示名・パスワードの変更を追加した。", "認証済みの管理者・一般メンバー・未所属ユーザーが自分の設定を変更できるようにした。"],
+      "why": "チームの管理権限と本人の個人情報を変更できる範囲を混同しないため。",
+      "proof": "専用MySQLで改名前後の履歴保持、別セッションの失効、更新後のログインを確認した。",
+      "limit": "メール変更や画像登録は対象外。本番環境には接続していない。",
+      "topic": "team-access-roles-v1",
+      "files": ["components/siteflow/account-settings.tsx", "lib/siteflow/account-input.ts", "lib/siteflow/integrated-handler.ts", "tests/account-settings-db.test.mjs"]
+    },
+    {
+      "date": "2026-12-14",
+      "title": "v1.2 公開デモで案件から会議・引き継ぎまで試せるようにした",
+      "changes": ["共通画面にReact Contextでデータ取得関数を渡した。", "画面ごとに独立した架空の案件・会議を用意した。"],
+      "why": "登録前の人に、本番データに触れずに同じ業務の流れを体験してもらうため。",
+      "proof": "デモからのAPI通信は0件。実認証との分離、初期化、重複引き継ぎ防止を確認。",
+      "limit": "チーム管理、招待、アカウント操作はデモ対象外。ローカルでのみ確認。",
+      "topic": "portfolio-landing-demo-v1",
+      "files": ["components/siteflow/workspace-data.tsx", "lib/siteflow/demo-api.ts", "tests/demo-api.test.mjs"]
+    },
+    {
+      "date": "2026-12-13",
+      "title": "SiteFlow v1.1を承認付きCI/CDで本番公開",
+      "changes": [
+        "mainのCI成功を受けて配信が自動で始まり、production承認後にNginxの公開先がv1.1へ切り替わった。",
+        "SSHホスト変数に残ったCRLFを除去し、配信を再試行した。",
+        "公開画面と監視を確認し、次回のリリース手順とv1.0の切り戻しに使う記録を整理した。"
+      ],
+      "why": "CIで確かめたイメージをdigestで固定しておくと、承認した版が本番で稼働していることを照合できる。",
+      "proof": "GitHub Actionsの成功、稼働イメージのdigest、公開HTTPS、ログイン後の案件一覧・会議・チーム設定、MySQLとsystemdの監視を確認した。",
+      "limit": "v1.0のコンテナと管理記録を照合した。実際の本番切り戻しとEC2再起動は未実施。",
+      "topic": "public-proxy",
+      "files": ["docs/AWS_DEPLOY_RUNBOOK.md", "docs/VERIFICATION.md", ".github/workflows/siteflow-ssh-release.yml"]
+    },
     {
       "date": "2026-12-13",
       "title": "SSH配信先を準備し、main CI成功から自動で承認へ進める",
@@ -6127,7 +6234,7 @@
       "date": "2026-11-15",
       "title": "画面からログインする",
       "changes": [
-        "新しい /workspace はDB接続版。従来の / はメモリ上の指摘管理デモ。",
+        "/ は紹介ページ。/demo はタブ内の架空データを使い、/workspace は認証後にDBへ接続する。",
         "Next.jsが同じサイトの通信をローカルAPIへ中継する。新しいライブラリは追加していない。",
         "本人を確認するCookieはHttpOnly。パスワードやセッションの秘密値をlocalStorageへ保存しない。"
       ],

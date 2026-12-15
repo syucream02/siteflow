@@ -1,12 +1,17 @@
-# SiteFlowのAWS手動デプロイ手順
+# SiteFlowのAWSデプロイ手順
 
-> 公開用資料：環境固有の識別子・個人PCパスは匿名化。仮値のコマンドはそのまま実行しないでください。公開は手動で、自動デプロイは未導入です。後段のCD関連は過去の設計・ローカル検証を含み、GitHub未反映の資料・コードがあります。
+> v1.1からDB変更を伴わないアプリ更新にSSH自動配信を使用する。後段には手動公開と過去のCD設計の記録を残している。公開用の仮値は適用前に実環境と照合する。
 
 > REQUIRES_APPROVED_* は公開用の未設定値です。実運用値として適用せず、対象環境とバックアップ・復旧手順を別途確認してください。運用原本はリポジトリ外のアクセス制限された保管先へ退避しています。
 
-## SSHによるアプリ配信（ローカル実装）
+<a id="sshによるアプリ配信ローカル実装"></a>
 
-mainへの反映後、既存CIのDockerビルド・スモークテスト・GHCR公開が成功すると **SiteFlow SSH release** が自動で始まる。概要に出るコミットとdigestを確認し、このワークフローの production ジョブを承認する。旧方式の release-approved はリポジトリ変数 SITEFLOW_RELEASE_ENABLED が true の場合だけ承認待ちになる。旧方式のリポジトリ変数は未設定または false のまま維持する。配信はCIと独立しているため、後続のmain CIが始まっても進行中の配信は取り消されない。承認待ちの間にmainが進んだ場合は、SSH接続前に配信を拒否する。
+## SSHによるアプリ配信
+
+1. 直前の本番版とPRを比較してDB変更の有無を確認し、レビューとCIを通過したPRを main に反映する。スキーマ変更、データ移行、DB権限変更を伴う場合は、下の手動手順に従う。
+2. mainのCIとGHCR公開が成功すると **SiteFlow SSH release** が自動で始まる。新方式の production 環境変数 SITEFLOW_SSH_RELEASE_ENABLED は true、旧方式の SITEFLOW_RELEASE_ENABLED は false を維持する。旧方式のリポジトリ変数も未設定または false を維持する。
+3. **SiteFlow SSH release** の概要でmainのコミットとdigestを照合し、Review deploymentsから production を承認する。配信はCIとは独立して進み、後続のmain CIによって実行中の配信は取り消されない。承認待ちの間にmainが進んだ場合はSSH接続前に停止する。
+4. deployの成功、公開HTTPSの /api/ready、LPとログイン後の業務画面、MySQLのhealthy、systemdの最新監視結果を確認する。直前の管理記録とコンテナは次の切り戻しに使うため保持する。
 
 ### 初回だけの準備（別途承認後）
 
@@ -18,7 +23,7 @@ mainへの反映後、既存CIのDockerビルド・スモークテスト・GHCR�
    sudo -n /usr/bin/python3 -I /usr/local/lib/siteflow/ssh-release.py
    ~~~
 
-4. production環境の変数 SITEFLOW_SSH_HOST にEC2のMagicDNS完全修飾名を設定する。秘密情報は SITEFLOW_TAILSCALE_CLIENT_ID、SITEFLOW_TAILSCALE_CLIENT_SECRET、SITEFLOW_SSH_KEY、SITEFLOW_SSH_KNOWN_HOSTS に保存する。known_hosts には既存の管理経路で照合したEC2のSSH公開ホスト鍵を登録する。GHCRが非公開の場合はホスト側に対象パッケージの読み取り資格情報を用意する。
+4. production環境の変数 SITEFLOW_SSH_HOST にEC2のMagicDNS完全修飾名を改行や前後の空白を含まない1行で設定する。秘密情報は SITEFLOW_TAILSCALE_CLIENT_ID、SITEFLOW_TAILSCALE_CLIENT_SECRET、SITEFLOW_SSH_KEY、SITEFLOW_SSH_KNOWN_HOSTS に保存する。known_hosts には既存の管理経路で照合したEC2のSSH公開ホスト鍵を登録する。GHCRが非公開の場合はホスト側に対象パッケージの読み取り資格情報を用意する。
 5. 稼働中の手動デプロイ構成とリポジトリのテンプレートを照合して退避する。EBSの照合値、既存の秘密ファイルの保護とマウント、アプリの環境変数・Docker設定、公開Originを照合してから、起動・監視ヘルパーと配信スクリプトをroot所有で配置する。管理記録 release.json に app（初回は稼働中の名前と3101）と、照合済みの本番DBに対応する schemaHash を加える。schema hashは既存のPrisma schemaとmigrationファイルの内容をもとに算出する。本番の記録をGitに追加しない。
 6. HTTPSの既存プロキシ位置に /etc/nginx/siteflow-app-upstream.conf を読み込ませる。上流ファイルは次の2行で初期化し、配信スクリプトは空いている3101/3102へ入れ替える。Nginx側でアプリの同名ヘッダーを隠し、同じlocationから X-SiteFlow-Release-Port に $siteflow_release_port を返す。既存のヘッダー、TLS、ACME、転送設定を維持したまま、公開ドメインのTLSでreadinessと現在のポートが一致することを確認する。EC2のメモリとDocker領域に新旧コンテナを併走できる余裕があるかも確認する。
 
@@ -33,7 +38,9 @@ mainへの反映後、既存CIのDockerビルド・スモークテスト・GHCR�
 - 切替前の失敗時は従来アプリの配信を続ける。切替後のHTTPS確認が失敗した場合は、従来のNginx設定を再読込し、従来のreadinessを再確認する。復旧確認も失敗した場合は、両コンテナを保持して手動確認に移る。
 - 配信成功後に問題が判明した場合は、前回の管理記録 release.previous.json と保持した旧コンテナを使う。管理者が記録のID・イメージ・ポート・EBSを照合し、旧コンテナを起動してreadinessを確認する。Nginxの上流を旧ポートへ戻してHTTPSで確認した後、release.jsonを旧記録に戻し、systemdの監視結果を確認する。手動操作中は配信を開始しない。アプリの切り戻しでMySQLは変更しない。
 
-ローカルでは成功、候補起動後のreadiness失敗、HTTPS切替失敗時の切り戻しをテストする。初回の実機では、接続元制限、強制コマンド、GHCR取得、systemd照合とNginx切替／復旧を承認済みの環境で確認してからv1.1を配信する。
+- 配信ランが失敗した場合は、停止箇所と現在の公開版を確認する。原因を解消し、対象が最新mainと一致する場合は、同じランの **Re-run jobs → Re-run failed jobs** から再試行できる。productionのレビュー要求を確認し、対象を照合して承認する。
+
+v1.1の初回配信で、main CIからの自動起動、production承認、SSH経由の配信と公開切替を確認した。切り戻し用の旧コンテナと管理記録を照合し、実際の切り戻し試験は今後の確認項目として残した。[v1.1の本番検証記録](VERIFICATION.md#siteflow-v11-production-verification)
 
 <a id="manual-deploy-v1"></a>
 

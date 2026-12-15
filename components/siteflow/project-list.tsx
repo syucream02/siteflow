@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { parseProjectSearchQuery, projectSearchKeys, withoutKnownTrackingParameters } from '@/lib/siteflow/domain';
 import styles from './connected-workspace.module.css';
-import { ApiError, message, request, statusLabels as labels, type Page, type Resource } from './workspace-api';
+import { useWorkspaceData } from './workspace-data';
+import { ApiError, message, statusLabels as labels, type Page, type Resource } from './workspace-api';
 import { ProjectDetail } from './project-detail';
 import { ProjectCreate } from './project-create';
 import { changeWorkspaceLocation, useWorkspaceLocation } from './workspace-location';
@@ -32,6 +33,7 @@ export function ProjectList(props: ListProps) {
   return <ProjectSearchList key={props.teamId + '/' + props.archived + '?' + applied} {...props} applied={applied} />;
 }
 function ProjectSearchList({ teamId, signedOut, savingChanged, archived, applied, saving, onCollectionChange, locationChanged }: ListProps & { applied: string }) {
+  const { request, demo } = useWorkspaceData();
   const params = new URLSearchParams(applied);
   const valid = parseProjectSearchQuery(params) !== null && !params.has('cursor') && !params.has('limit');
   const collection = archived ? 'archived-projects' : 'projects';
@@ -57,13 +59,13 @@ function ProjectSearchList({ teamId, signedOut, savingChanged, archived, applied
     }).catch(error => { if (!controller.signal.aborted && ticket === generation.current) { if (error instanceof ApiError && error.status === 401) callbacks.current.signedOut(); else setProjects({ phase: 'error', message: message(error) }); } });
     const more = moreController;
     return () => { controller.abort(); more.current?.abort(); generation.current = ticket + 1; };
-  }, [teamId, collection, applied, valid, reload]);
+  }, [request, teamId, collection, applied, valid, reload]);
   useEffect(() => {
     const controller = new AbortController(); membersController.current = controller; const ticket = ++membersGeneration.current;
     request<Page<Member>>(`teams/${teamId}/members`, controller.signal).then(value => { if (!controller.signal.aborted && ticket === membersGeneration.current) setMembers({ phase: 'ready', value }); })
       .catch(error => { if (!controller.signal.aborted) { if (error instanceof ApiError && error.status === 401) callbacks.current.signedOut(); else setMembers({ phase: 'error', message: message(error) }); } });
     return () => { controller.abort(); membersController.current?.abort(); membersGeneration.current = ticket + 1; };
-  }, [teamId]);
+  }, [request, teamId]);
   async function loadMembers() {
     if (membersBusy) return;
     const previous = members.phase === 'ready' ? members.value : null;
@@ -118,10 +120,10 @@ function ProjectSearchList({ teamId, signedOut, savingChanged, archived, applied
         <Plus className={styles.controlIcon} aria-hidden="true" />新しい案件を登録
       </button>}
     </div>
-    <nav className={styles.collectionNav} aria-label="案件の一覧切替">
+    {!demo && <nav className={styles.collectionNav} aria-label="案件の一覧切替">
       <button type="button" aria-current={archived ? undefined : 'page'} disabled={saving} onClick={() => onCollectionChange('projects')}>通常の案件</button>
       <button type="button" aria-current={archived ? 'page' : undefined} disabled={saving} onClick={() => onCollectionChange('archived')}>保管一覧</button>
-    </nav>
+    </nav>}
     <form className={styles.searchForm} onSubmit={apply} aria-label="案件の検索・絞り込み">
       <div className={styles.searchToolbar}>
         <label htmlFor="project-keyword" className={styles.keywordField}>
@@ -185,5 +187,8 @@ function ProjectSearchList({ teamId, signedOut, savingChanged, archived, applied
           {moreError && <p role="alert" className={styles.error}>{moreError}</p>}
         </div>}
       </>)}
-  </section>{creating && <ProjectCreate teamId={teamId} signedOut={signedOut} savingChanged={savingChanged} cancel={() => setCreating(false)} created={id => { setCreating(false); setSelected(id); setNotice('案件を登録しました。'); setReload(n => n + 1); }} />}{selected && <ProjectDetail key={selected} locationChanged={locationChanged} archived={archived} teamId={teamId} projectId={selected} signedOut={signedOut} savingChanged={savingChanged} changed={changed} moved={action => { setSelected(null); setNotice(action === 'archive' ? 'アーカイブしました。' : '復元しました。'); setReload(n => n + 1); }} close={() => setSelected(null)} />}</>;
+  </section>{creating && <ProjectCreate teamId={teamId} signedOut={signedOut} savingChanged={savingChanged} cancel={() => setCreating(false)} created={id => { setCreating(false); setSelected(id); setNotice('案件を登録しました。'); setReload(n => n + 1); }} />}{selected && <ProjectDetail key={selected} locationChanged={locationChanged} archived={archived} teamId={teamId} projectId={selected} signedOut={signedOut} savingChanged={savingChanged} changed={changed} moved={action => {
+    // 保管・復元した行は再取得で消えるため、一覧の見出しにフォーカスを戻す。
+    opener.current = null;
+    setSelected(null); setNotice(action === 'archive' ? 'アーカイブしました。' : '復元しました。'); setReload(n => n + 1); }} close={() => setSelected(null)} />}</>;
 }

@@ -146,7 +146,7 @@ SHOW INDEX FROM MeetingConfirmation;
 | `examples/mysql/local-workspace-data.ts` | 一時検証データを会議の参照順に回収できるようにする |
 | `examples/mysql/check-backup-restore.mjs` | 会議の確認・取消・終了記録もバックアップ/復元の全行照合に含める |
 
-Next.js内のAPIと従来の分離APIは同じ会議処理を使う。新しい依存ライブラリは追加していない。旧指摘管理デモ `/` は会議機能とは別。
+Next.js内のAPIと従来の分離APIは同じ会議処理を使う。新しい依存ライブラリは追加していない。v1.2の `/demo` では同じ会議画面を使い、架空データへの変更はタブ内に限る。
 
 ## API
 

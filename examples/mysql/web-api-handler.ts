@@ -23,17 +23,22 @@ type ApiDependencies = {
   origin: string;
   host: string;
   pathPrefix?: string;
+  accountUpdates?: boolean;
   authHandler: (request: Request) => Promise<Response>;
   getSession: (headers: Headers) => Promise<{ user: { id: string } } | null>;
 };
 
 // DBや認証の起動方法を知らず、受け取った依存でHTTPリクエストを処理する。
-export function createWebApiHandler({ prisma, origin, host, authHandler, getSession, pathPrefix = "/api" }: ApiDependencies) {
+export function createWebApiHandler({ prisma, origin, host, authHandler, getSession, accountUpdates = false, pathPrefix = "/api" }: ApiDependencies) {
   const methods = new Map([
     ["/api/auth/sign-in/email", "POST"],
     ["/api/auth/get-session", "GET"],
     ["/api/auth/sign-out", "POST"],
   ]);
+  if (accountUpdates) {
+    methods.set("/api/auth/update-user", "POST");
+    methods.set("/api/auth/change-password", "POST");
+  }
   const handle = async (req: Request): Promise<Response> => {
     const headers = new Headers();
     function reply(status: number, data: unknown, extra: Record<string, string> = {}) {

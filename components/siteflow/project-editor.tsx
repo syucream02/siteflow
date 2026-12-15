@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { parseProjectArchiveInput, availableProjectStatusTargets, parseChangeProjectStatusInput, planProjectStatusChange, parseChangeProjectAssigneesInput, parseEditProjectInput, parseUpdateProjectProgressInput, planProjectProgressUpdate, type ProjectBasicFields, type ProjectStatus } from '@/lib/siteflow/domain';
-import { ApiError, message, request, resultUnknown, statusLabels, type Page, type Resource } from './workspace-api';
+import { useWorkspaceData } from './workspace-data';
+import { ApiError, message, resultUnknown, statusLabels, type Page, type Resource } from './workspace-api';
 import styles from './connected-workspace.module.css';
 import { confirmNavigation, sameSelection, useDraftGuard } from './draft-guard';
 
@@ -14,7 +15,7 @@ const titles: Record<EditMode, string> = { basic: '基本情報を編集', assig
 const fieldLabels = { name: '案件名', dueDate: '納期', code: '案件番号', clientName: '取引先', summary: '概要', notes: '備考' };
 const limits = { name: 200, code: 100, clientName: 200, summary: 2000, notes: 2000 };
 
-async function readSnapshot(path: string, mode: EditMode, signal: AbortSignal): Promise<Snapshot> {
+async function readSnapshot(request: ReturnType<typeof useWorkspaceData>['request'], path: string, mode: EditMode, signal: AbortSignal): Promise<Snapshot> {
   const { project } = await request<{ project: Project }>(path, signal);
   const supports: Person[] = [];
   if (mode === 'assignees' || mode === 'restore') {
@@ -30,6 +31,7 @@ async function readSnapshot(path: string, mode: EditMode, signal: AbortSignal): 
 export function ProjectEditor({ teamId, projectId, mode, signedOut, saved, cancel, savingChanged }: {
   teamId: string; projectId: string; mode: EditMode; signedOut: () => void; saved: () => void; cancel: () => void; savingChanged: (busy: boolean) => void;
 }) {
+  const { request } = useWorkspaceData();
   const [initial, setInitial] = useState<Resource<Snapshot>>({ phase: 'loading' });
   const [saving, setSaving] = useState(false); const heading = useRef<HTMLHeadingElement>(null);
   const updateSaving = useCallback((value: boolean) => { setSaving(value); savingChanged(value); }, [savingChanged]);
@@ -39,10 +41,10 @@ export function ProjectEditor({ teamId, projectId, mode, signedOut, saved, cance
   const path = `teams/${teamId}/${mode === 'restore' ? 'archived-projects' : 'projects'}/${projectId}`;
   useEffect(() => {
     const controller = new AbortController();
-    readSnapshot(path, mode, controller.signal).then(value => { if (!controller.signal.aborted) setInitial({ phase: 'ready', value }); })
+    readSnapshot(request, path, mode, controller.signal).then(value => { if (!controller.signal.aborted) setInitial({ phase: 'ready', value }); })
       .catch(error => { if (!controller.signal.aborted) { if (error instanceof ApiError && error.status === 401) onSignedOut.current(); else setInitial({ phase: 'error', message: message(error) }); } });
     return () => controller.abort();
-  }, [path, mode, reload]);
+  }, [request, path, mode, reload]);
   return <section className={mode === 'progress' ? styles.progressEditor : styles.projectPanel} aria-labelledby="editor-title" data-project-editor={mode}>
     <div className={mode === 'progress' ? styles.projectDetailHeader : styles.panelHeading}>
       <div className={styles.projectDetailHeading}>
@@ -60,6 +62,7 @@ export function ProjectEditor({ teamId, projectId, mode, signedOut, saved, cance
 function EditorForm({ initial, path, teamId, mode, signedOut, saved, cancel, savingChanged }: {
   initial: Snapshot; path: string; teamId: string; mode: EditMode; signedOut: () => void; saved: () => void; cancel: () => void; savingChanged: (busy: boolean) => void;
 }) {
+  const { request } = useWorkspaceData();
   const [draft, setDraft] = useState(() => Object.fromEntries(Object.keys(fieldLabels).map(key => [key, initial.project[key as keyof ProjectBasicFields] ?? ''])) as Record<keyof ProjectBasicFields, string>);
   const [primary, setPrimary] = useState(initial.project.primaryAssignee.userId);
   const [supports, setSupports] = useState(initial.supports.map(person => person.userId));
@@ -90,7 +93,7 @@ function EditorForm({ initial, path, teamId, mode, signedOut, saved, cancel, sav
     request<Page<Person>>(`teams/${teamId}/members`, controller.signal).then(value => { if (!controller.signal.aborted) setMembers({ phase: 'ready', value }); })
       .catch(error => { if (!controller.signal.aborted) { if (error instanceof ApiError && error.status === 401) callbacks.current.signedOut(); else setMembers({ phase: 'error', message: message(error) }); } });
     return () => controller.abort();
-  }, [mode, teamId, memberReload]);
+  }, [request, mode, teamId, memberReload]);
   async function moreMembers() {
     if (memberBusy || members.phase !== 'ready' || !members.value.page.nextCursor) return;
     const before = members.value; const controller = new AbortController(); moreController.current = controller; setMemberBusy(true); setMemberError('');
@@ -102,7 +105,7 @@ function EditorForm({ initial, path, teamId, mode, signedOut, saved, cancel, sav
   }
   async function compareLatest() {
     readController.current?.abort(); const controller = new AbortController(); readController.current = controller; setLatest({ phase: 'loading' });
-    try { const value = await readSnapshot(path, mode, controller.signal); if (active.current && !controller.signal.aborted) setLatest({ phase: 'ready', value }); }
+    try { const value = await readSnapshot(request, path, mode, controller.signal); if (active.current && !controller.signal.aborted) setLatest({ phase: 'ready', value }); }
     catch (error) { if (active.current && !controller.signal.aborted) { if (error instanceof ApiError && error.status === 401) callbacks.current.signedOut(); else setLatest({ phase: 'error', message: message(error) + (error instanceof ApiError && error.status === 404 && (mode === 'archive' || mode === 'restore') ? ' 一覧の対象が移動した可能性があります。通常の案件と保管一覧で結果を確認してください。' : '') }); } }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
