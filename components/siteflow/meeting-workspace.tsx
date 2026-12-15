@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, message, request, resultUnknown, statusLabels, type Page, type Resource } from './workspace-api';
+import { useWorkspaceData } from './workspace-data';
+import { ApiError, message, resultUnknown, statusLabels, type Page, type Resource } from './workspace-api';
 import type { MeetingProgressComparison, ProjectStatus } from '@/lib/siteflow/domain';
 import styles from './connected-workspace.module.css';
 import meetingStyles from './meeting.module.css';
@@ -59,6 +60,7 @@ function ProgressComparison({ entry }: { entry: Entry }) {
 }
 
 export function MeetingWorkspace({ teamId, initialMeetingId, initialEntryId, signedOut, savingChanged }: { teamId: string; initialMeetingId?: string; initialEntryId?: string; signedOut: () => void; savingChanged: (busy: boolean) => void }) {
+  const { request, demo } = useWorkspaceData();
   const [meetings, setMeetings] = useState<Resource<Page<Summary>>>({ phase: 'loading' });
   const [members, setMembers] = useState<Page<Member>>({ items: [], page: { hasMore: false, nextCursor: null } });
   const [membersError, setMembersError] = useState('');
@@ -76,7 +78,7 @@ export function MeetingWorkspace({ teamId, initialMeetingId, initialEntryId, sig
   const load = useCallback(async (signal?: AbortSignal) => {
     try { const page = await request<Page<Summary>>(prefix, signal); if (!signal?.aborted && alive.current) setMeetings({ phase: 'ready', value: page }); }
     catch (error) { if (!signal?.aborted && alive.current) { fail(error); setMeetings({ phase: 'error', message: message(error) }); } }
-  }, [prefix, fail]);
+  }, [request, prefix, fail]);
   async function loadMembers(more = false, signal?: AbortSignal) {
     setMembersError('');
     try {
@@ -95,7 +97,7 @@ export function MeetingWorkspace({ teamId, initialMeetingId, initialEntryId, sig
     request<Page<Member>>(`teams/${teamId}/members?limit=50`, controller.signal).then(page => { if (!controller.signal.aborted) setMembers(page); })
       .catch(error => { if (!controller.signal.aborted) { fail(error); setMembersError(message(error)); } });
     return () => controller.abort();
-  }, [teamId, fail]);
+  }, [request, teamId, fail]);
   function markBusy(value: boolean) { busyRef.current = value; setBusy(value); callbacks.current.savingChanged(value); }
   async function start() {
     if (busyRef.current || uncertain) return; markBusy(true); setError('');
@@ -118,8 +120,11 @@ export function MeetingWorkspace({ teamId, initialMeetingId, initialEntryId, sig
     <div className={meetingStyles.pageHeading}><div><h2 id="meetings-title">進捗会議</h2></div><button disabled={busy} onClick={() => void load()}>会議一覧を更新</button></div>
     <div className={meetingStyles.body}>
       <p>開始時の通常案件を、納期が近い順に確認します。途中で画面を閉じても、同じ会議から続けられます。</p>
-      <div className={styles.editField}><label htmlFor="meeting-facilitator">新しい会議の進行役</label><select id="meeting-facilitator" value={facilitator} disabled={busy} onChange={e => setFacilitator(e.target.value)}><option value="">指定しない（全メンバーが進行可能）</option>{memberChoices}</select></div>
-      {uncertain && <p role="alert">開始結果は不明です。会議一覧を更新して確認してください。自動再送しません。保存された会議から再開してください。</p>}{memberFeedback}<button className={styles.primary} disabled={busy || uncertain} onClick={start}>{busy ? '処理中…' : '新しい会議を開始'}</button>
+      {!demo && <div className={styles.editField}><label htmlFor="meeting-facilitator">新しい会議の進行役</label><select id="meeting-facilitator" value={facilitator} disabled={busy} onChange={e => setFacilitator(e.target.value)}><option value="">指定しない（全メンバーが進行可能）</option>{memberChoices}</select></div>}
+      {uncertain && <p role="alert">開始結果は不明です。会議一覧を更新して確認してください。自動再送しません。保存された会議から再開してください。</p>}
+      {memberFeedback}
+      {(!demo || (meetings.phase === 'ready' && !meetings.value.items.some(item => !item.endedAt))) &&
+        <button className={styles.primary} disabled={busy || uncertain} onClick={start}>{busy ? '処理中…' : '新しい会議を開始'}</button>}
       <p className={styles.help}>前回の確認記録と進捗・状態を比較し、案件ごとに相談内容・決定事項・対応事項を記録できます。</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {meetings.phase === 'loading' && <p role="status">会議を読み込んでいます…</p>}
@@ -133,6 +138,7 @@ function MeetingRoom({ teamId, meetingId, initialEntryId, signedOut, savingChang
   teamId: string; meetingId: string; signedOut: () => void; savingChanged: (busy: boolean) => void;
   initialEntryId?: string; memberChoices: React.ReactNode; memberFeedback: React.ReactNode; back: () => void; openSource: (id: string, entryId?: string) => void;
 }) {
+  const { request, demo } = useWorkspaceData();
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false); const busyRef = useRef(false); const reading = useRef(false);
@@ -162,7 +168,7 @@ function MeetingRoom({ teamId, meetingId, initialEntryId, signedOut, savingChang
       if (!signal?.aborted && alive.current) { if (error instanceof ApiError && error.status === 401) callbacks.current.signedOut(); else setError(message(error)); }
       return null;
     } finally { reading.current = false; if (alive.current) setRefreshing(false); }
-  }, [path, initialEntryId]);
+  }, [request, path, initialEntryId]);
   useEffect(() => {
     alive.current = true; const controller = new AbortController();
     queueMicrotask(() => { if (!controller.signal.aborted) void refresh(controller.signal); });
@@ -227,7 +233,7 @@ function MeetingRoom({ teamId, meetingId, initialEntryId, signedOut, savingChang
           <MeetingRecords key={entry.id} teamId={teamId} meetingId={meetingId} entryId={entry.id} ended={Boolean(meeting.endedAt)} memberChoices={memberChoices} memberFeedback={memberFeedback} changed={refresh} blockedChanged={recordBlockChanged} signedOut={signedOut} openSource={openSource} />
         </article>}
         {!meeting.endedAt && <details className={meetingStyles.management}><summary>会議の管理</summary>
-          <div className={meetingStyles.body}><div className={meetingStyles.facilitator}><div className={styles.editField}><label htmlFor="change-facilitator">進行役の変更</label><select id="change-facilitator" disabled={busy || recordsBlocked || refreshing || finishing || !meeting.canOperate || uncertainAction} value={facilitator} onChange={e => setFacilitator(e.target.value)}><option value="__keep">変更先を選んでください</option><option value="">指定しない</option>{memberChoices}</select></div>{memberFeedback}<button disabled={busy || recordsBlocked || refreshing || finishing || !meeting.canOperate || uncertainAction || facilitator === '__keep'} onClick={() => void act('facilitator', { facilitatorUserId: facilitator || null })}>進行役を変更</button></div>
+          <div className={meetingStyles.body}>{!demo && <div className={meetingStyles.facilitator}><div className={styles.editField}><label htmlFor="change-facilitator">進行役の変更</label><select id="change-facilitator" disabled={busy || recordsBlocked || refreshing || finishing || !meeting.canOperate || uncertainAction} value={facilitator} onChange={e => setFacilitator(e.target.value)}><option value="__keep">変更先を選んでください</option><option value="">指定しない</option>{memberChoices}</select></div>{memberFeedback}<button disabled={busy || recordsBlocked || refreshing || finishing || !meeting.canOperate || uncertainAction || facilitator === '__keep'} onClick={() => void act('facilitator', { facilitatorUserId: facilitator || null })}>進行役を変更</button></div>}
         {!finishing && <div className={styles.createActions}><button ref={finishTrigger} disabled={busy || recordsBlocked || refreshing || !meeting.canOperate || uncertainAction} onClick={() => { if (confirmNavigation()) setFinishing(true); }}>会議を終了する</button></div>}
         {finishing && <div className={styles.reviewPanel} role="alertdialog" aria-modal="false" aria-labelledby="finish-meeting-title" onKeyDown={e => { if (e.key === 'Escape' && !busy) closeFinish(); }}><h3 id="finish-meeting-title">未確認{meeting.counts.unconfirmed}件で終了しますか？</h3><p>確認記録を残して終了します。終了後は確認・取消・進行役を変更できません。</p>
           {!!meeting.counts.unconfirmed && <ul className={styles.remainingProjects}>{meeting.entries.filter(item => !item.confirmation).map(item => <li key={item.id}>{item.project.name}</li>)}</ul>}

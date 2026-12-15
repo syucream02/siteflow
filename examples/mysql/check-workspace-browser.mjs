@@ -13,7 +13,7 @@ const prisma = new PrismaClient({ adapter: new PrismaMariaDb({ host: '127.0.0.1'
 const base = process.env.SITEFLOW_BROWSER_ORIGIN ?? 'http://127.0.0.1:5173';
 const browserOrigin = new URL(base);
 if (browserOrigin.origin !== base || browserOrigin.protocol !== 'http:' || browserOrigin.hostname !== '127.0.0.1' || !browserOrigin.port) throw new Error('PC内の検証URLだけを指定してください。');
-const output = path.resolve('../../work/workspace-preview'); fs.mkdirSync(output, { recursive: true });
+const output = path.resolve(import.meta.dirname, '../..', 'work/workspace-preview'); fs.mkdirSync(output, { recursive: true });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'siteflow-workspace-chrome-'));
 let data, child, ws, send, mode = '', held = [];
 const checks = [];
@@ -45,9 +45,14 @@ try {
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   let id = 0; const pending = new Map();
   send = (method, params = {}) => new Promise((resolve, reject) => { const next = ++id; pending.set(next, { resolve, reject }); ws.send(JSON.stringify({ id: next, method, params })); });
+  let discardingDraft = false;
   ws.onmessage = event => {
     const m = JSON.parse(event.data);
     if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); if (m.error) p.reject(new Error('CDP command failed')); else p.resolve(m.result); }
+    if (m.method === 'Page.javascriptDialogOpening') {
+      const accept = discardingDraft && m.params.type === 'confirm' && m.params.message.startsWith('未保存の入力があります。破棄して移動しますか？');
+      void send('Page.handleJavaScriptDialog', { accept });
+    }
     if (m.method === 'Fetch.requestPaused') {
       const { requestId, request } = m.params;
       const isCreate = request.method === 'POST' && /\/projects$/.test(request.url);
@@ -83,7 +88,9 @@ try {
   const fill = (selector, value) => evaluate(`(() => {const el=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   const clickText = async text => {
     await waitFor(`[...document.querySelectorAll('button')].some(b=>b.textContent===${JSON.stringify(text)} && !b.disabled)`, 'action ready');
-    return evaluate(`(() => {const button=[...document.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(text)});if(!button)throw Error('Button unavailable');button.click();})()`);
+    discardingDraft = text === '入力を破棄して詳細へ戻る';
+    try { return await evaluate(`(() => {const button=[...document.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(text)});if(!button)throw Error('Button unavailable');button.click();})()`); }
+    finally { discardingDraft = false; }
   };
   const login = async password => {
     await fill('#login-email', data.email); await fill('#login-password', password);
@@ -150,7 +157,7 @@ try {
   await clickText('一覧へ戻る');
   await prisma.project.update({ where: { id: data.projectIds[1] }, data: { archivedAt: new Date() } });
   await evaluate(`document.querySelector('[data-project-id="${data.projectIds[1]}"] button').click()`);
-  await waitFor("document.querySelector('[role=alert]')?.textContent==='案件が見つかりません。'", 'archived stale detail');
+  await waitFor("document.querySelector('[role=alert]')?.textContent==='対象を確認できません。一覧へ戻り、対象が移動・変更されていないか確認してください。'", 'archived stale detail');
   await clickText('一覧へ戻る'); await prisma.project.update({ where: { id: data.projectIds[1] }, data: { archivedAt: null } });
   await evaluate(`document.querySelector('[data-project-id="${data.projectIds[1]}"] button').click()`); await waitFor("!!document.querySelector('dl')", 'second detail');
   await clickText('副担当'); await waitFor("document.body.textContent.includes('副担当は登録されていません')", 'empty support');
@@ -210,7 +217,7 @@ try {
   mode='hold-create';const beforeSuccess=createRequests;
   await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='案件を登録する');b.click();b.click();})()");
   for(let i=0;i<60&&held.length===0;i++)await new Promise(r=>setTimeout(r,50));assert.equal(held.length,1);assert.equal(createRequests,beforeSuccess+1);
-  assert.equal(await evaluate("document.getElementById('team-select').disabled && [...document.querySelectorAll('button')].find(b=>b.textContent==='ログアウト').disabled"),true);
+  assert.equal(await evaluate("document.getElementById('team-select').disabled && document.getElementById('account-toggle').disabled"),true);
   mode='';for(const requestId of held)await send('Fetch.continueRequest',{requestId});held=[];
   await waitFor("document.body.textContent.includes('案件を登録しました。') && !!document.querySelector('[data-project-detail] dl')", 'created detail');
   assert.equal(await evaluate("document.body.textContent.includes('架空の新規案件') && document.body.textContent.includes('未着手 · 進捗 0％')"),true);
@@ -248,7 +255,7 @@ try {
   assert.equal(await evaluate("document.getElementById('edit-clientName').value"),'');
   await width(1440);await fit();await screenshot('edit-conflict-1440');await width(390);await fit();await screenshot('edit-conflict-390');
   await clickText('比較しました。入力を保持して保存可能にする');
-  mode='fail-update';await keyboardSaveEdit();await waitFor("document.querySelector('[data-project-editor] [role=alert]')?.textContent.includes('検証用の保存失敗')", 'edit transport failure');
+  mode='fail-update';await keyboardSaveEdit();await waitFor("document.querySelector('[data-project-editor] [role=alert]')?.textContent.includes('保存済みの可能性があるため再送しないでください。') && !document.body.textContent.includes('検証用の保存失敗')", 'edit transport failure');
   assert.equal(await evaluate("document.getElementById('edit-notes').value"),'編集した架空の備考\n二行目');mode='';await acceptLatest();
   mode='hold-update';const beforeEdit=updateRequests;await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='変更を保存する');b.click();b.click();})()");
   for(let i=0;i<60&&held.length===0;i++)await new Promise(r=>setTimeout(r,50));assert.equal(held.length,1);assert.equal(updateRequests,beforeEdit+1);assert.equal(await evaluate("document.getElementById('team-select').disabled"),true);
@@ -276,7 +283,7 @@ try {
   const statusProjectId = data.projectIds[2];
   const selectStatus = value => evaluate(`(()=>{const e=document.getElementById('edit-status');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const statusReady = async label => { await waitFor(`[...document.querySelectorAll('button')].some(b=>b.textContent===${JSON.stringify(label)})`, 'status action'); await openEditor(label,'#edit-status'); };
-  const savedStatus = async expected => { await waitFor(`!document.querySelector('[data-project-editor]') && !!document.querySelector('[data-project-detail] dl') && document.querySelector('[data-project-detail] [class*=detailStatus]')?.textContent.includes(${JSON.stringify(expected)})`, 'state save'); };
+  const savedStatus = async expected => { await waitFor(`!document.querySelector('[data-project-editor]') && !!document.querySelector('[data-project-detail] dl') && document.querySelector('[data-project-detail] [data-status]')?.textContent.includes(${JSON.stringify(expected)})`, 'state save'); };
   await selectTeam(data.teamIds[0]);await waitFor(`!!document.querySelector('[data-project-id="${statusProjectId}"]')`, 'state row');await evaluate(`document.querySelector('[data-project-id="${statusProjectId}"] button').click()`);await waitFor("!!document.querySelector('[data-project-detail] dl')", 'state detail');
   await statusReady('状態を変更');
   assert.deepEqual(await evaluate("[...document.querySelectorAll('#edit-status option')].map(e=>e.value)"),['','IN_PROGRESS','ON_HOLD']);
@@ -318,7 +325,9 @@ try {
   mode='hold-update';const beforeArchiveRequests=updateRequests;await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='アーカイブを確定する');b.click();b.click();})()");for(let i=0;i<60&&held.length===0;i++)await new Promise(r=>setTimeout(r,50));assert.equal(held.length,1);assert.equal(updateRequests,beforeArchiveRequests+1);assert.equal(await evaluate("document.getElementById('team-select').disabled && [...document.querySelectorAll('button')].filter(b=>['通常の案件','保管一覧'].includes(b.textContent)).every(b=>b.disabled)"),true);
   mode='';for(const requestId of held)await send('Fetch.continueRequest',{requestId});held=[];await waitFor("document.body.textContent.includes('アーカイブしました。') && !document.querySelector('[data-project-detail]')", 'archived');
   const archivedRecord=await prisma.project.findUniqueOrThrow({where:{id:statusProjectId}});assert.ok(archivedRecord.archivedAt);assert.equal(archivedRecord.status,beforeArchive.status);assert.equal(archivedRecord.progress,beforeArchive.progress);assert.equal(await prisma.projectProgressHistory.count({where:{projectId:statusProjectId}}),beforeArchiveHistory);assert.equal(await evaluate(`fetch('/api/siteflow/teams/${data.teamIds[0]}/projects/${statusProjectId}').then(r=>r.status)`),404);assert.equal(await evaluate("document.activeElement?.id"),'projects-title');checks.push('Archive conflict/503 review and retry; one POST and locks; record/history/state retained; normal GET 404');
-  await keyboardAction('保管一覧');await openRow(statusProjectId);assert.equal(await evaluate("document.querySelector('#detail-title').textContent"),'保管案件の詳細');assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>['基本情報を編集','進捗を更新','状態を変更','アーカイブする'].includes(b.textContent))"),false);
+  await keyboardAction('保管一覧');await openRow(statusProjectId);assert.equal(await evaluate("document.querySelector('#detail-title').textContent"),archivedRecord.name);
+  assert.ok(await evaluate("document.querySelector('[data-project-detail]').innerText.includes('保管中')"));
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>['基本情報を編集','進捗を更新','状態を変更','アーカイブする'].includes(b.textContent))"),false);
   await clickText('進捗・状態の履歴');await waitFor("document.querySelectorAll('[data-related-id]').length>0", 'archived history');assert.equal(await evaluate("document.body.textContent.includes('架空の追加対応が必要なため')"),true);await width(1440);await fit();await screenshot('archive-detail-1440');await width(390);await fit();await screenshot('archive-detail-390');
   const archivedBoundary=await evaluate(`Promise.all([fetch('/api/siteflow/teams/${data.teamIds[1]}/archived-projects/${statusProjectId}').then(r=>r.status),fetch('/api/siteflow/teams/${data.teamIds[1]}/archived-projects/${statusProjectId}/progress-history').then(r=>r.status),fetch('/api/siteflow/teams/${data.teamIds[0]}/archived-projects/${statusProjectId}',{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)])`);assert.deepEqual(archivedBoundary,[404,404,405]);checks.push('Archived read-only detail/history with cross-team boundary and update denial; 1440/390');
   await prisma.teamMembership.deleteMany({where:{teamId:data.teamIds[0],userId:auxiliaryUsers[0]}});await clickText('復元する');await waitFor("!!document.querySelector('[data-project-editor=restore] #edit-primary') && [...document.querySelectorAll('button')].find(b=>b.textContent==='担当を確認して復元する')?.disabled===false", 'restore candidates');await keyboardAction('担当を確認して復元する');await waitFor("!!document.querySelector('[data-project-editor] [class*=reviewPanel]')", 'inactive primary restore');assert.equal(await evaluate("document.getElementById('edit-primary').value"),auxiliaryUsers[0]);assert.ok((await prisma.project.findUniqueOrThrow({where:{id:statusProjectId}})).archivedAt);
@@ -361,8 +370,8 @@ try {
   await send('Page.reload',{ignoreCache:true});await waitFor("!!document.getElementById('team-select')",'journey reload');await selectTeam(data.teamIds[0]);await openRow(journey.id);const journeySaved=await prisma.project.findUniqueOrThrow({where:{id:journey.id},include:{primaryParticipant:true}});assert.equal(journeySaved.status,'IN_PROGRESS');assert.equal(journeySaved.progress,70);assert.equal(journeySaved.clientName,'架空の確認用クライアント');assert.equal(journeySaved.primaryParticipant.userId,extraCandidates[0].id);assert.equal(journeySaved.archivedAt,null);assert.ok(await prisma.projectProgressHistory.findFirst({where:{projectId:journey.id,comment:'架空の追加確認のため再開'}}));checks.push('One-case UI journey: create/edit/assign/progress/review/complete/archive/restore/reopen/reload; keyboard heading, Tab and support Space');
   mode='hold-editor';await clickText('基本情報を編集');for(let i=0;i<60&&held.length===0;i++)await new Promise(r=>setTimeout(r,50));assert.ok(held.length);await keyboardAction('入力を破棄して戻る');mode='';for(const requestId of held)await send('Fetch.continueRequest',{requestId}).catch(()=>{});held=[];await new Promise(r=>setTimeout(r,300));assert.equal(await evaluate("!!document.querySelector('[data-project-editor]')"),false);assert.equal(await evaluate('document.activeElement?.id'),'detail-title');checks.push('Keyboard cancel during initial editor GET; late response cannot reopen editor; focus returns to detail');
   await clickText('一覧へ戻る');await waitFor("!!document.getElementById('projects-title')",'portfolio list');for(const size of [1440,360]){await width(size);await fit();await evaluate('window.scrollTo(0,0)');await new Promise(r=>setTimeout(r,150));const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,`portfolio-${size}.png`),Buffer.from(shot.data,'base64'));}
-  mode = 'fail-logout'; await clickText('ログアウト'); await waitFor("!!document.querySelector('[role=alert]')", 'logout failure'); assert.equal(await evaluate("!!document.getElementById('team-select')"), true);
-  mode = ''; await clickText('ログアウト'); await waitFor("!!document.getElementById('login-email')", 'logout');
+  mode = 'fail-logout'; await evaluate("document.getElementById('account-toggle').click()"); await clickText('ログアウト'); await waitFor("!!document.querySelector('[role=alert]')", 'logout failure'); assert.equal(await evaluate("!!document.getElementById('team-select')"), true);
+  mode = ''; await evaluate("document.getElementById('account-toggle').click()"); await clickText('ログアウト'); await waitFor("!!document.getElementById('login-email')", 'logout');
   assert.equal(await evaluate("fetch('/api/siteflow/teams',{cache:'no-store'}).then(r=>r.status)"), 401);
   await send('Page.reload', { ignoreCache: true }); await waitFor("!!document.getElementById('login-email')", 'logged-out reload'); checks.push('Logout failure retry; logout invalidates old session');
   fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify({ checks, passed: true }, null, 2));

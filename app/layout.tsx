@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "SiteFlow | 現場・プロジェクト管理",
-  description: "現場の指摘事項を、登録から対応・確認・完了まで管理。",
+  description: "チームの案件と進捗を共有し、会議の記録や対応事項を次の会議に引き継げます。",
   other: {
     "codex-preview": "development",
   },

@@ -326,7 +326,7 @@ EBS追記（同日19時台）：ユーザー確認でgp3/20GiB/非暗号化/終�
 目標は初期案。達成済みと未達成を混同しない。ユーザー数・データ量・予算が決まった段階で見直す。
 
 2026年11月12日、案件の進捗・会議・決定事項をチームで共有する要件に合わせて整理した。
-現在のアプリは指摘管理のメモリ上のデモであり、新しい認証・業務API・MySQL保存は未実装。
+この時点のアプリは指摘管理のメモリ上のデモであり、新しい認証・業務API・MySQL保存は未実装。
 診断用のGET `/api/health` は実装し、ローカル開発環境で固定JSONの応答を確認した（`docs/API_HEALTH.md`）。DB・認証の稼働確認ではない。
 開発用MySQL 8.4.13のコンテナ起動・SQL・再起動時の保存領域の再利用は確認済み（`docs/LOCAL_DATABASE.md`）。SiteFlowからのDB接続・業務データ保存は未実装。
 `examples/mysql/` の確認用TypeScriptとNode.js版Vinextのローカル検証APIからPrisma 7.10.1経由のSELECTは成功した（`docs/PRISMA_CONNECTION.md`、`docs/PRISMA_API.md`）。本体のAPI・画面への組み込みとCloudflare Workers内でのPrisma実行は未検証。

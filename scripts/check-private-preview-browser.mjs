@@ -58,7 +58,7 @@ try {
   assert.equal(await evaluate(`fetch('/api/siteflow/teams/${account.teamId}/projects/${projectId}').then(r=>r.json()).then(d=>d.project.progress)`),35);
   checks.push('UI project create/save progress35; full reload, actual session cookie and saved data retained');
   await width(1440);await shot('aws-candidate-https-desktop');await width(390);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);await shot('aws-candidate-https-mobile');checks.push('1440/390 screenshots; mobile no horizontal overflow');
-  phase='logout';await click('ログアウト');await wait("!!document.getElementById('login-email')",'LOGGED_OUT');
+  phase='logout';await evaluate("document.getElementById('account-toggle').click()"); await click('ログアウト');await wait("!!document.getElementById('login-email')",'LOGGED_OUT');
   assert.equal(await evaluate(`fetch('/api/siteflow/teams/${account.teamId}/projects').then(r=>r.status)`),401);checks.push('UI logout and protected API401');
   assert.deepEqual(certificateErrors,[]);account.password='';
   const result={passed:true,observedAt:new Date().toISOString(),checks,projectId,progress:35,httpsWarningsBypassed:false,publicRouteChanged:false,credentialTransfer:'RSA-OAEP encrypted before leaving EBS helper; decrypted only in PC test memory',screenshots:['docs/images/aws-candidate-https-desktop.png','docs/images/aws-candidate-https-mobile.png']};

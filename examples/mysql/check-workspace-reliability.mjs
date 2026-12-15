@@ -16,7 +16,7 @@ const origin = new URL(base);
 if (origin.origin !== base || origin.protocol !== 'http:' || origin.hostname !== '127.0.0.1' || !origin.port) throw new Error('LOCAL_ONLY');
 const settings = readSchemaCheckSettings();
 const prisma = new PrismaClient({ adapter: new PrismaMariaDb({ ...readSchemaCheckConnectionOptions(), connectionLimit: 2 }) });
-const output = path.resolve('work/reliability-browser'); fs.mkdirSync(output, { recursive: true });
+const output = path.resolve(import.meta.dirname, '../..', 'work/reliability-browser'); fs.mkdirSync(output, { recursive: true });
 let data, outsider, child, ws, send, profile, before;
 let phase = 'preflight', completed = false, cleanupVerified = false;
 const extraUsers = [], checks = [], pending = new Map(); let apiResponses = 0;
@@ -54,7 +54,7 @@ before=await snapshot();data=await createLocalWorkspaceData(prisma);outsider=awa
   const evaluate = async expression => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error('BROWSER_EXPRESSION'); return r.result.value; };
   const wait = async expression => { for (let i = 0; i < 180; i++) { if (await evaluate(expression)) return; await new Promise(resolve => setTimeout(resolve, 100)); } throw new Error('UI_TIMEOUT'); };
   const input = async (selector, value) => { await wait(`!!document.querySelector(${JSON.stringify(selector)}) && (document.querySelector(${JSON.stringify(selector)}).tagName!=='SELECT' || [...document.querySelector(${JSON.stringify(selector)}).options].some(o=>o.value===${JSON.stringify(value)}))`); return evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const proto=e.tagName==='SELECT'?HTMLSelectElement.prototype:e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`); };
-  const click = async text => { const selector = `[...document.querySelectorAll('button')].find(e=>e.textContent===${JSON.stringify(text)}&&e.offsetParent!==null&&!e.disabled)`; await wait(`!!(${selector})`); const pos=await evaluate(`(()=>{const e=(${selector});e.scrollIntoView({block:'center'});e.focus();const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...pos});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...pos}); };
+  const click = async text => { const selector = `[...document.querySelectorAll('button,summary')].find(e=>e.textContent===${JSON.stringify(text)}&&e.offsetParent!==null&&!e.disabled)`; await wait(`!!(${selector})`); const pos=await evaluate(`(()=>{const e=(${selector});e.scrollIntoView({block:'center'});e.focus();const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...pos});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...pos}); };
 
 
 
@@ -104,7 +104,7 @@ before=await snapshot();data=await createLocalWorkspaceData(prisma);outsider=awa
 
   phase = 'team-revert'; const teamName = await evaluate("document.querySelector('#settings-team-name').value");
   await input('#settings-team-name', teamName + '変更'); await input('#settings-team-name', teamName);
-  const cleanDialogs = dialogs; await click('通常の案件'); assert.equal(dialogs, cleanDialogs);
+  const cleanDialogs = dialogs; await click('案件一覧'); assert.equal(dialogs, cleanDialogs);
   checks.push('チーム名を元へ戻すと移動警告なし');
 
   phase = 'create-response-loss'; await click('新しい案件を登録');
@@ -136,12 +136,12 @@ before=await snapshot();data=await createLocalWorkspaceData(prisma);outsider=awa
   assert.equal((await prisma.project.findUniqueOrThrow({where:{id:projectId}})).name, '保存済み再取得失敗'); assert.equal(await evaluate("!!document.querySelector('#edit-name')"), false);
   await disable(); checks.push('保存成功後のGET失敗でも保存失敗と扱わず再送フォームを出さない');
 
-  phase = 'meeting'; await click('会議'); await click('新しい会議を開始'); await wait("!!document.querySelector('#meeting-consultation')");
+  phase = 'meeting'; await click('進捗会議'); await click('新しい会議を開始'); await wait("!!document.querySelector('#meeting-consultation')");
   await input('#meeting-consultation', '自動更新中も保持する相談'); await new Promise(r=>setTimeout(r,10500)); assert.equal(await evaluate("document.querySelector('#meeting-consultation').value"), '自動更新中も保持する相談');
   await input('#meeting-consultation', ''); const noDirty = dialogs; await click('会議一覧に戻る'); assert.equal(dialogs,noDirty);
   phase = 'meeting-resume'; await wait("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('会議を再開'))");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('会議を再開')).click()"); await wait("!!document.querySelector('#meeting-consultation')");
-  await input('#meeting-consultation', '終了時に保護する相談'); await click('会議を終了する'); assert.ok(await evaluate("!document.querySelector('#finish-meeting-title')"));
+  await input('#meeting-consultation', '終了時に保護する相談'); await click('会議の管理'); await click('会議を終了する'); assert.ok(await evaluate("!document.querySelector('#finish-meeting-title')"));
   phase = 'meeting-response-loss'; await intercept('PATCH','/meetings/','drop'); await click('相談・決定を保存'); await wait("document.body.textContent.includes('保存結果は不明')");
   assert.equal(await prisma.meetingProjectNote.count({where:{teamId:team,consultation:'終了時に保護する相談'}}),1);
   assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='相談・決定を保存').disabled"),true);
@@ -154,12 +154,12 @@ before=await snapshot();data=await createLocalWorkspaceData(prisma);outsider=awa
     const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,`reliability-${width}.png`),Buffer.from(shot.data,'base64'));
   } checks.push('PC1440・スマホ390で保存結果不明と確認操作を表示');
 
-  phase='logout-response-loss'; acceptDialog=true; await intercept('POST','auth/sign-out','drop'); await click('ログアウト'); await wait("!!document.querySelector('#login-email')"); acceptDialog=false; await disable();
+  phase='logout-response-loss'; acceptDialog=true; await intercept('POST','auth/sign-out','drop'); await evaluate("document.getElementById('account-toggle').click()"); await click('ログアウト'); await wait("!!document.querySelector('#login-email')"); acceptDialog=false; await disable();
   checks.push('ログアウトDB確定後の応答喪失・セッション再確認で業務画面を破棄');
   phase='other-account'; await login(outsider); assert.equal(await evaluate("!!document.querySelector('#meeting-consultation')"),false); assert.equal(await evaluate("document.body.textContent.includes('終了時に保護する相談')"),false);
   checks.push('別アカウントへ下書き・会議データを引き継がない');
   phase='expired'; await prisma.session.deleteMany({where:{userId:outsider.userId}});
-  await click('チーム設定'); await wait("!!document.querySelector('#login-email')");
+  await click('メニュー'); await click('チーム設定'); await wait("!!document.querySelector('#login-email')");
   checks.push('実セッション失効後の401で業務画面を破棄'); completed=true;
 } catch (error) {
   console.error(JSON.stringify({ status: 'failed', phase, code: error?.name ?? 'ERROR' })); process.exitCode = 1;

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { parseCreateProjectInput } from '@/lib/siteflow/domain';
-import { ApiError, message, request, resultUnknown, type Page, type Resource } from './workspace-api';
+import { useWorkspaceData } from './workspace-data';
+import { ApiError, message, resultUnknown, type Page, type Resource } from './workspace-api';
 import styles from './connected-workspace.module.css';
 import { confirmNavigation, useDraftGuard } from './draft-guard';
 
@@ -13,6 +14,7 @@ const empty: Draft = { name: '', dueDate: '', code: '', clientName: '', summary:
 export function ProjectCreate({ teamId, signedOut, created, cancel, savingChanged }: {
   teamId: string; signedOut: () => void; created: (id: string) => void; cancel: () => void; savingChanged: (busy: boolean) => void;
 }) {
+  const { request } = useWorkspaceData();
   const [draft, setDraft] = useState(empty);
   const [members, setMembers] = useState<Resource<Page<Member>>>({ phase: 'loading' });
   const [primary, setPrimary] = useState(''); const [supports, setSupports] = useState<string[]>([]);
@@ -43,7 +45,7 @@ export function ProjectCreate({ teamId, signedOut, created, cancel, savingChange
       else setMembers({ phase: 'error', message: message(error) });
     });
     return () => controller.abort();
-  }, [teamId, reload]);
+  }, [request, teamId, reload]);
   function refreshMembers() {
     moreController.current?.abort(); setLoadingMore(false); setCandidateError('');
     setMembers({ phase: 'loading' }); setReload(value => value + 1);

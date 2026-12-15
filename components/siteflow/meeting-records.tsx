@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ApiError, message, request, resultUnknown } from './workspace-api';
+import { useWorkspaceData } from './workspace-data';
+import { ApiError, message, resultUnknown } from './workspace-api';
 import { useDraftGuard } from './draft-guard';
 import styles from './connected-workspace.module.css';
 import meetingStyles from './meeting.module.css';
@@ -19,6 +20,7 @@ export function MeetingRecords({ teamId, meetingId, entryId, ended, memberChoice
   teamId: string; meetingId: string; entryId: string; ended: boolean; memberChoices: React.ReactNode; memberFeedback: React.ReactNode;
   changed: () => Promise<unknown>; blockedChanged: (value: boolean) => void; signedOut: () => void; openSource: (meetingId: string, entryId?: string) => void;
 }) {
+  const { request } = useWorkspaceData();
   const [records, setRecords] = useState<Records | null>(null), [candidates, setCandidates] = useState<Records | null>(null);
   const [notes, setNotes] = useState({ consultation: '', decision: '' }), [draft, setDraft] = useState(blank);
   const [editing, setEditing] = useState<Item | null>(null), [carrying, setCarrying] = useState<Item | null>(null);
@@ -58,7 +60,7 @@ export function MeetingRecords({ teamId, meetingId, entryId, ended, memberChoice
       }
       return true;
     } catch (e) { if (!signal?.aborted && ticket === sequence.current) fail(e); return false; }
-  }, [entryPath, fail]);
+  }, [request, entryPath, fail]);
   useEffect(() => {
     const controller = new AbortController();
     const counter = sequence;

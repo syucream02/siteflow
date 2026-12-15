@@ -3,6 +3,20 @@ import { proxyReply } from './api-proxy.ts';
 type Environment = Readonly<Record<string, string | undefined>>;
 
 export async function browserAuthResponse(upstream: Response, pathname: string): Promise<Response> {
+  if (pathname.endsWith('/update-user') || pathname.endsWith('/change-password')) {
+    // 本文に含まれるトークンやユーザー情報を転送せず、再発行されたCookieだけを引き継ぐ。
+    const headers = new Headers();
+    for (const cookie of upstream.headers.getSetCookie()) headers.append('Set-Cookie', cookie);
+    const raw: unknown = await upstream.json().catch(() => null);
+    const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null;
+    if (upstream.ok) {
+      const success = pathname.endsWith('/update-user') ? data?.status === true : typeof data?.token === 'string';
+      return success ? Response.json({ ok: true }, { headers })
+        : Response.json({ code: 'ACCOUNT_RESULT_UNKNOWN' }, { status: 502, headers });
+    }
+    const code = data?.code === 'INVALID_PASSWORD' ? 'INVALID_PASSWORD' : 'ACCOUNT_UPDATE_FAILED';
+    return Response.json({ code }, { status: upstream.status, headers });
+  }
   let data: unknown = await upstream.json();
   if (pathname.endsWith('/get-session')) {
     const user = typeof data === 'object' && data !== null && 'user' in data ? data.user : null;

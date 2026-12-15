@@ -803,3 +803,20 @@
   .progressForm .createActions { flex-direction: row; }
   .progressForm .createActions button { padding-inline: 10px; }
 }
+
+.demoLabel { font-size: 13px; color: #176b50; white-space: nowrap; margin-right: 8px; }
+.demoNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #476055;
+  padding: 0 0 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+.demoNotice p { margin: 0; flex: 1 1 320px; }
+.demoNotice a, .appAccount a { color: #176b50; font-weight: 600; text-underline-offset: 3px; }
+.appShell .demoNotice button { font-size: 13px; min-height: 36px; }

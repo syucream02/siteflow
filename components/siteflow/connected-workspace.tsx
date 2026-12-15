@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { CalendarDays, ListChecks, Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from './connected-workspace.module.css';
+import { WorkspaceData, useWorkspaceData } from './workspace-data';
 import { ApiError, invalidateRequests, message, request, type Page, type Resource } from './workspace-api';
 import { clearDraftGuards, confirmNavigation } from './draft-guard';
 import { ProjectList } from './project-list';
 import { isUuid } from '@/lib/siteflow/domain';
 import { changeWorkspaceLocation, useWorkspaceLocation } from './workspace-location';
 import { MeetingWorkspace } from './meeting-workspace';
+import { AccountMenu } from './account-menu';
+import { AccountSettings } from './account-settings';
 import { TeamCreate } from './team-create';
 import { TeamInvitations } from './team-invitations';
 import { TeamSettings } from './team-settings';
@@ -22,7 +25,7 @@ const navigation = [
   { view: 'team-settings', label: 'チーム設定', icon: Settings },
 ] as const;
 // 画面内状態だけを管理。パスワードやセッションをブラウザー保存へ書き込まない。
-export function ConnectedWorkspace({ connection = 'local' }: { connection?: 'local' | 'public' }) {
+export function ConnectedWorkspace({ connection = 'local', accountEnabled = false }: { accountEnabled?: boolean; connection?: 'local' | 'public' }) {
   const [session, setSession] = useState<Resource<User | null>>({ phase: 'loading' });
   const [reload, setReload] = useState(0);
   const [authNotice, setAuthNotice] = useState('');
@@ -42,7 +45,11 @@ export function ConnectedWorkspace({ connection = 'local' }: { connection?: 'loc
   }, [reload]);
   const retry = () => { setSession({ phase: 'loading' }); setReload(value => value + 1); };
   if (session.phase === 'ready' && session.value) {
-    return <TeamWorkspace key={session.value.id} user={session.value} signedOut={() => setSession({ phase: 'ready', value: null })} />;
+    return <WorkspaceData.Provider value={{ request, demo: false }}>
+      <TeamWorkspace key={session.value.id} user={session.value}
+        updated={accountEnabled ? user => setSession({ phase: 'ready', value: user }) : undefined}
+        signedOut={() => setSession({ phase: 'ready', value: null })} />
+    </WorkspaceData.Provider>;
   }
   return <div className={styles.shell}>
       <header className={styles.header}><Link href="/workspace" className={styles.brand}>SiteFlow<span>チームの仕事を、ひとつの場所に。</span></Link><Link href="/" onClick={event => { if (!confirmNavigation()) event.preventDefault(); }}>トップページへ</Link></header>
@@ -82,15 +89,19 @@ function Login({ signedIn, connection }: { signedIn: (user: User) => void; conne
     </form></section>;
 }
 
-function TeamWorkspace({ user, signedOut }: { user: User; signedOut: () => void }) {
+export function TeamWorkspace({ user, signedOut, updated }: { user: User; updated?: (user: User) => void; signedOut: () => void }) {
+  const { request, demo } = useWorkspaceData();
   const [saving, setSaving] = useState(false);
   const [projectLocation, setProjectLocation] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLElement>(null);
   const location = useWorkspaceLocation();
-  const requestedTeam = (new URLSearchParams(location).get('team') ?? '').toLowerCase();
-  const screen = new URLSearchParams(location).get('view') ?? 'projects';
+  const params = new URLSearchParams(location);
+  const requested = params.get('view');
+  const account = !demo && updated && requested === 'account';
+  const requestedTeam = demo ? '' : (params.get('team') ?? '').toLowerCase();
+  const screen = demo && requested !== 'meeting' ? 'projects' : requested ?? 'projects';
   const [teams, setTeams] = useState<Resource<Page<Team>>>({ phase: 'loading' });
   const [teamId, setTeamId] = useState(''); const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -125,7 +136,7 @@ function TeamWorkspace({ user, signedOut }: { user: User; signedOut: () => void 
       setTeams({ phase: 'ready', value: page }); setTeamId(requestedTeam || page.items[0]?.id || '');
     }).catch(error => { if (!controller.signal.aborted) onFailure.current(error); });
     return () => controller.abort();
-  }, [reload, requestedTeam]);
+  }, [request, reload, requestedTeam]);
   async function moreTeams() {
     if (busy || teams.phase !== 'ready' || !teams.value.page.nextCursor) return;
     const previous = teams.value; setBusy(true); setMoreError('');
@@ -145,10 +156,9 @@ function TeamWorkspace({ user, signedOut }: { user: User; signedOut: () => void 
     }
   }
   const currentTeam = teams.phase === 'ready' ? teams.value.items.find(team => team.id === teamId) : undefined;
-  const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('') || 'S';
   const teamUtility = screen === 'create-team' || screen === 'invitations';
   const activeView = screen === 'archived' ? 'projects' : screen;
-  const currentLabel = (screen === 'projects' || screen === 'archived') && projectLocation ? projectLocation : screen === 'archived' ? '保管一覧'
+  const currentLabel = account ? 'アカウント設定' : (screen === 'projects' || screen === 'archived') && projectLocation ? projectLocation : screen === 'archived' ? '保管一覧'
     : screen === 'create-team' ? 'チームを作成'
     : screen === 'invitations' ? '自分宛ての招待'
     : navigation.find(item => item.view === activeView)?.label ?? '案件一覧';
@@ -174,11 +184,16 @@ function TeamWorkspace({ user, signedOut }: { user: User; signedOut: () => void 
         <Link href="/" className={styles.appBrand}>SiteFlow<span aria-hidden="true">.</span></Link>
         <p className={styles.currentScreen}>{currentLabel}</p>
         <div className={styles.appAccount}>
-          <span className={styles.avatar} aria-hidden="true">{initials}</span>
-          <span className={styles.accountName} title={user.name}>{user.name}</span>
-          <button type="button" onClick={logout} disabled={busy || saving}>ログアウト</button>
+          {demo ? <>
+            <strong className={styles.demoLabel}>公開デモ</strong>
+            <Link href="/workspace" prefetch={false}>ログイン</Link>
+          </> : <AccountMenu user={user} disabled={busy || saving} logout={logout}
+            settings={updated ? () => {
+              setMenuOpen(false);
+              if (!account) changeWorkspaceLocation(new URLSearchParams({ view: 'account', ...(requestedTeam ? { team: requestedTeam } : {}) }));
+            } : undefined} />}
         </div>
-        {currentTeam && <p className={styles.mobileTeam}><span>チーム</span>{currentTeam.name}{projectLocation && currentLabel === projectLocation && <span className={styles.mobileLocation}>{projectLocation}</span>}</p>}
+        {!account && currentTeam && <p className={styles.mobileTeam}><span>チーム</span>{currentTeam.name}{projectLocation && currentLabel === projectLocation && <span className={styles.mobileLocation}>{projectLocation}</span>}</p>}
       </header>
 
       <div className={styles.appLayout}>
@@ -201,32 +216,40 @@ function TeamWorkspace({ user, signedOut }: { user: User; signedOut: () => void 
                 {moreError && <p className={styles.error} role="alert">{moreError}</p>}
               </div>
               <nav className={styles.sidebarNav} aria-label="ワークスペース">
-                {navigation.map(item => <button type="button" key={item.view} disabled={saving}
+                {navigation.filter(item => !demo || item.view !== 'team-settings').map(item => <button type="button" key={item.view} disabled={saving}
                   aria-current={activeView === item.view ? 'page' : undefined} onClick={() => navigate(item.view)}>
                   <item.icon className={styles.controlIcon} aria-hidden="true" />{item.label}
                 </button>)}
               </nav>
             </>}
-            <div className={styles.sidebarTools} role="group" aria-label="所属チームの操作">
+            {!demo && <div className={styles.sidebarTools} role="group" aria-label="所属チームの操作">
               <button type="button" disabled={saving} aria-current={screen === 'create-team' ? 'page' : undefined} onClick={() => navigate('create-team')}>チームを作成</button>
               <button type="button" disabled={saving} aria-current={screen === 'invitations' ? 'page' : undefined} onClick={() => navigate('invitations')}>自分宛ての招待</button>
               {teamUtility && <button type="button" disabled={saving} onClick={() => navigate('projects')}>所属チームへ戻る</button>}
-            </div>
+            </div>}
           </>}
         </aside>
 
         <main id="workspace-main" ref={content} tabIndex={-1} className={`${styles.main} ${styles.appMain}`}>
+          {demo && <div className={styles.demoNotice}>
+            <p>架空データで操作できます。変更は本番DBに保存されず、再読み込みで元に戻ります。</p>
+            <Link href="/">トップへ</Link>
+            <button type="button" disabled={saving} onClick={() => { if (confirmNavigation()) window.location.replace('/demo'); }}>初期化</button>
+          </div>}
           <h1 className={styles.visuallyHidden}>案件ワークスペース</h1>
           {error && <p role="alert" className={styles.error}>{error}</p>}
-          {teams.phase === 'loading' && <div className={styles.panel} role="status">所属チームを読み込んでいます…</div>}
-          {teams.phase === 'error' && <div className={styles.panel}><p role="alert">{teams.message}</p><button onClick={() => { setTeams({ phase: 'loading' }); setTeamId(''); setReload(n => n + 1); }}>チームを再取得する</button></div>}
-          {teams.phase === 'ready' && (screen === 'create-team'
-            ? <TeamCreate created={enterTeam} blockedChanged={setSaving} signedOut={signedOut} checkTeams={() => { setSaving(false); changeWorkspaceLocation(new URLSearchParams({ view: 'projects' })); reloadTeams(); }} />
-            : screen === 'invitations' ? <TeamInvitations joined={enterTeam} signedOut={signedOut} blockedChanged={setSaving} />
-            : teams.value.items.length === 0
-            ? <div className={styles.panel}><h2>所属チームはまだありません</h2><p>「チームを作成」または「自分宛ての招待」から始められます。</p></div>
-            : <ProjectBrowser key={teamId} userId={user.id} teamId={teamId} signedOut={signedOut} savingChanged={setSaving}
-                locationChanged={setProjectLocation} teamChanged={reloadTeams} exited={leaveTeam} saving={saving} onViewChange={navigate} />)}
+          {account ? <AccountSettings user={user} updated={updated} savingChanged={setSaving}
+            expired={() => { invalidateRequests(); clearDraftGuards(); signedOut(); }} /> : <>
+            {teams.phase === 'loading' && <div className={styles.panel} role="status">所属チームを読み込んでいます…</div>}
+            {teams.phase === 'error' && <div className={styles.panel}><p role="alert">{teams.message}</p><button onClick={() => { setTeams({ phase: 'loading' }); setTeamId(''); setReload(n => n + 1); }}>チームを再取得する</button></div>}
+            {teams.phase === 'ready' && (screen === 'create-team'
+              ? <TeamCreate created={enterTeam} blockedChanged={setSaving} signedOut={signedOut} checkTeams={() => { setSaving(false); changeWorkspaceLocation(new URLSearchParams({ view: 'projects' })); reloadTeams(); }} />
+              : screen === 'invitations' ? <TeamInvitations joined={enterTeam} signedOut={signedOut} blockedChanged={setSaving} />
+              : teams.value.items.length === 0
+              ? <div className={styles.panel}><h2>所属チームはまだありません</h2><p>「チームを作成」または「自分宛ての招待」から始められます。</p></div>
+              : <ProjectBrowser key={teamId} userId={user.id} teamId={teamId} signedOut={signedOut} savingChanged={setSaving}
+                  locationChanged={setProjectLocation} teamChanged={reloadTeams} exited={leaveTeam} saving={saving} onViewChange={navigate} />)}
+          </>}
         </main>
       </div>
     </div>
@@ -237,18 +260,19 @@ function ProjectBrowser({ teamId, userId, signedOut, savingChanged, teamChanged,
   teamId: string; userId: string; signedOut: () => void; savingChanged: (busy: boolean) => void;
   locationChanged: (label: string | null) => void; teamChanged: () => void; exited: () => void; saving: boolean; onViewChange: (view: string) => void;
 }) {
+  const { demo } = useWorkspaceData();
   const params = new URLSearchParams(useWorkspaceLocation());
   const view = params.get('view');
-  if (view === 'team-settings') {
+  if (!demo && view === 'team-settings') {
     return <TeamSettings teamId={teamId} userId={userId} blockedChanged={savingChanged} changed={teamChanged} exited={exited}
       signedOut={signedOut} navigate={next => changeWorkspaceLocation(new URLSearchParams(next))} />;
   }
   if (view === 'meeting') {
-    const meetingId = params.get('meeting') ?? undefined;
+    const meetingId = demo ? undefined : params.get('meeting') ?? undefined;
     return <MeetingWorkspace key={meetingId ?? ''} teamId={teamId} initialMeetingId={meetingId}
-      initialEntryId={params.get('entry') ?? undefined} signedOut={signedOut} savingChanged={savingChanged} />;
+      initialEntryId={demo ? undefined : params.get('entry') ?? undefined} signedOut={signedOut} savingChanged={savingChanged} />;
   }
-  const archived = view === 'archived';
+  const archived = !demo && view === 'archived';
   return <ProjectList key={String(archived)} archived={archived} teamId={teamId} signedOut={signedOut} savingChanged={savingChanged}
     locationChanged={locationChanged} saving={saving} onCollectionChange={onViewChange} />;
 }
