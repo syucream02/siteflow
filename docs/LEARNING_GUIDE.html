@@ -33,14 +33,19 @@
   <h1>一度に、ひとつ分かればいい。</h1>
   <p class="intro">1回5分、図やコードを1ブロックずつ。図を見る → 実コードを読む → 小さく書く。<br>開発が進んだら、このノートに追記していきます。</p>
   <div class="course-shortcuts" aria-label="実コードを読む4テーマ"><p>初心者向けの実コード教材：この順で、ひとつずつ。</p><button type="button" data-topic="react">① React</button><button type="button" data-topic="typescript">② TypeScript</button><button type="button" data-topic="next">③ Next.js</button><button type="button" data-topic="api">④ API</button></div>
-  <p class="small muted" style="margin-top:12px">v1.0を公開したまま、v1.1の自動配信に向けた実機設定とSSH接続を確認。初回配信は別途承認後に行う。</p>
-  <p class="small muted">2026年12月12日は、SiteFlow v1.1のLPを別作業ツリーで更新。案件の進捗比較から会議後の引き継ぎまでを、架空の同一案件で紹介する。v1.1はローカル確認段階。</p>
+  <p class="small muted" style="margin-top:12px">SiteFlow v1.1を承認付きの自動配信で本番公開。公開LP、ログイン後の業務画面、HTTPSと監視を確認した。</p>
+  <p class="small muted">2026年12月12日は、SiteFlow v1.1のLPを別作業ツリーで更新。案件の進捗比較から会議後の引き継ぎまでを、架空の同一案件で紹介する。この時点ではv1.1はローカル確認段階だった。</p>
   <p class="small muted">2026年12月13日は、同じ別作業ツリーでワークスペースの共通レイアウトと案件一覧・検索を更新。スマートフォンでは通常一覧の先頭案件が初期表示に収まった。</p>
   <p class="small muted">同日の第2段階では、案内アイコンを揃え、案件詳細と進捗更新を整理した。案件の現在値、未保存の入力、競合時に取得した最新値を画面で読み分けられる。</p>
   <p class="small muted">第3段階では、会議の進捗比較から案件の確認、相談・決定事項の記録、対応事項の引き継ぎまでの画面を整理した。架空の「歩道補修の現地確認」でPC・スマートフォン幅の操作を確認した。</p>
   <p class="small muted">第4段階では、基本設定・メンバー・招待を見出しで整理し、退出を独立した区画に置いた。進捗更新の表示と、会議全体の確認状況・引き継ぎの選択表示も仕上げた。</p>
   <p class="small muted">第5・6段階では、改善後の業務画面をPC・スマートフォン別に撮影し、LPの既存6枠に反映した。実装とローカルでの表示確認が完了した。</p>
   <p class="small muted">第7段階では、ローカル専用MySQLと実認証で、案件・会議・チームの保存と権限を確認した。架空の検証データを回収し、既存データと照合した。</p>
+  <details><summary>v1.1を承認付きで公開したとき、どこで何を確認した？</summary>
+    <p>GitHub ActionsでDockerイメージをビルドしてテストし、GHCRに保存しました。配信の概要でmainのコミットとイメージの識別値（digest）を照合してから、productionを承認しました。</p>
+    <p>Tailscaleは配信ジョブからAWSのEC2へ接続するための経路です。SSHで配信処理を実行し、候補のコンテナが応答できることを確認してから、Nginxの転送先を切り替えました。最後に公開HTTPSの <code>/api/ready</code> と稼働中のdigestを確認しました。</p>
+    <p>旧コンテナと管理記録は切り戻しに備えて保持しました。ここまでがv1.1の実績です。v1.2は公開前の検証段階です。</p>
+  </details>
   <details><summary>進捗更新の現在値と入力値を読み分ける</summary>
     <p>サーバーから取得した進捗 → 画面で入力 → 競合時は最新値と比較 → 保存を再実行</p>
     <p><strong>30秒の説明例</strong>　案件の現在値と入力欄を分けて表示しました。保存が競合したら入力を保持し、最新値と比較した後にもう一度保存を選べます。</p>
@@ -109,6 +114,7 @@
         <p><code>integrated-api.ts</code> で <code>Set-Cookie</code> を引き継ぎ、成功時に画面へ渡すJSONを <code>{"ok":true}</code> に絞ります。ログやレスポンス本文に認証情報を残しません。</p>
         <h3>5. 現在の担当者と履歴はなぜ違う？</h3>
         <p>森川さんが改姓してもユーザーIDとチーム参加者IDは同じです。現在の担当者はこれらのIDをたどって新しい名前を表示します。すでに記録した操作には当時の名前の写し（スナップショット）があります。<code>changedByNameSnapshot</code> などを一括更新しないので、過去の会議や進捗履歴は記録当時のままです。</p>
+        <p><strong>レビューで学んだこと</strong>　読み取り専用のサブエージェント1体が、本人だけが変更できるか、Cookieやセッションを安全に扱っているかを確認しました。更新が成功しても、直後のセッション取得だけが失敗する場合があります。表示名の保存後にこの状況を再現し、更新を再送せず、再読み込みを案内することを確認しました。</p>
         <p><strong>練習</strong>　<code>tests/account-settings-db.test.mjs</code> の <code>before</code> と <code>history()</code> を探し、改名前後で比較した5種類の記録を挙げてみましょう。次に、古いCookieと新しいCookieで結果が違う理由を説明してみてください。</p>
         <p><strong>面接での説明例</strong>　「個人設定をチーム権限から切り離し、更新対象は認証済みセッションから決めています。パスワード変更時はBetter Authで既存セッションを無効にし、操作中のブラウザーで使うCookieを更新します。ローカルの実DBで、別セッションが使えなくなることと、改名後も過去の業務履歴が残ることを検証しました。」</p>
       </div>
@@ -4145,6 +4151,20 @@
       "limit": "チーム管理、招待、アカウント操作はデモ対象外。ローカルでのみ確認。",
       "topic": "portfolio-landing-demo-v1",
       "files": ["components/siteflow/workspace-data.tsx", "lib/siteflow/demo-api.ts", "tests/demo-api.test.mjs"]
+    },
+    {
+      "date": "2026-12-13",
+      "title": "SiteFlow v1.1を承認付きCI/CDで本番公開",
+      "changes": [
+        "mainのCI成功を受けて配信が自動で始まり、production承認後にNginxの公開先がv1.1へ切り替わった。",
+        "SSHホスト変数に残ったCRLFを除去し、配信を再試行した。",
+        "公開画面と監視を確認し、次回のリリース手順とv1.0の切り戻しに使う記録を整理した。"
+      ],
+      "why": "CIで確かめたイメージをdigestで固定しておくと、承認した版が本番で稼働していることを照合できる。",
+      "proof": "GitHub Actionsの成功、稼働イメージのdigest、公開HTTPS、ログイン後の案件一覧・会議・チーム設定、MySQLとsystemdの監視を確認した。",
+      "limit": "v1.0のコンテナと管理記録を照合した。実際の本番切り戻しとEC2再起動は未実施。",
+      "topic": "public-proxy",
+      "files": ["docs/AWS_DEPLOY_RUNBOOK.md", "docs/VERIFICATION.md", ".github/workflows/siteflow-ssh-release.yml"]
     },
     {
       "date": "2026-12-13",
